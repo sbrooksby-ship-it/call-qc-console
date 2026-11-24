@@ -543,6 +543,7 @@ export default function DashboardPage() {
           const { data, error: queryError } = await supabase
             .from("call_scores")
             .select("*")
+            .eq("dashboard_hidden", false)
             .range(start, start + pageSize - 1);
           if (queryError) throw queryError;
           const batch = (data ?? []) as RawScoreRow[];
