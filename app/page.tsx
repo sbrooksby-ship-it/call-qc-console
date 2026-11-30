@@ -222,7 +222,9 @@ function normalizeRows(rows: RawScoreRow[]): ScoreRow[] {
       ? (callTypeText === "sales" ? "Sales" : "Care")
       : call.toLowerCase().includes("sales") ? "Sales" : "Care";
     const scoreValue = Number(row.score ?? row.Score);
-    const callKey = `${date ?? "UnknownDate"}||${agent.toLowerCase()}||${call.toLowerCase()}`;
+    const dateRange = text(row.date_range ?? row.Date).toLowerCase() || date || "unknowndate";
+    const cleanCallId = call.replace(/\s*\((Care|Sales)\)\s*$/i, "").toLowerCase();
+    const callKey = `${agent.toLowerCase()}||${dateRange}||${cleanCallId}`;
     const jevValue = row.jev_prob == null || text(row.jev_prob) === "" ? null : Number(row.jev_prob);
 
     return {
@@ -544,6 +546,7 @@ export default function DashboardPage() {
             .from("call_scores")
             .select("*")
             .eq("dashboard_hidden", false)
+            .order("id", { ascending: true })
             .range(start, start + pageSize - 1);
           if (queryError) throw queryError;
           const batch = (data ?? []) as RawScoreRow[];
