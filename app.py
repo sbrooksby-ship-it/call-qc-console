@@ -132,6 +132,7 @@ st.markdown("""
         <span style="color: #111111;">BALANCE OF N</span><span style="color: #8CC63F;">A</span><span style="color: #111111;">TURE</span>
     </h1>
     <h3 style="color: #475569; margin-top: -10px; font-weight: 400; letter-spacing: 4px; font-size: 1.2rem;">CALL QC CONSOLE</h3>
+    <p style="color: #475569; margin-top: 0; font-size: 1rem;">Every call scored. Every agent coached.</p>
 </div>
 """, unsafe_allow_html=True)
 
