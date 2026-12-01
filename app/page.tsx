@@ -1222,7 +1222,7 @@ export default function DashboardPage() {
               Quality overview
             </p>
             <h1 className="text-4xl leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-[52px]">
-              Every call, scored. <span className="text-emerald-100/65">Every agent, coached.</span>
+              Every call scored. <span className="text-emerald-100/65">Every agent coached.</span>
             </h1>
           </div>
           {isAgentView ? (
