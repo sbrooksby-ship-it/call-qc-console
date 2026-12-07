@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Activity, ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BadgeCheck, Flag, Gauge, Leaf, PhoneCall, RefreshCw, RotateCcw, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
+import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import {
   CartesianGrid,
   Line,
@@ -490,7 +491,8 @@ function SortableHeader({
 }
 
 export default function DashboardPage() {
-  const [rows, setRows] = useState<ScoreRow[]>([]);
+  const [sourceRows, setSourceRows] = useState<ScoreRow[]>([]);
+  const rows = useMemo(() => deduplicateCallCategories(sourceRows), [sourceRows]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
@@ -532,7 +534,7 @@ export default function DashboardPage() {
       const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       if (!url || !key) {
         setError("Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your environment to connect.");
-        setRows([]);
+        setSourceRows([]);
         setLoading(false);
         return;
       }
@@ -555,7 +557,7 @@ export default function DashboardPage() {
         }
         if (active) {
           const normalized = normalizeRows(allRows);
-          setRows(normalized);
+          setSourceRows(normalized);
           const dates = normalized.map((row) => row.date).filter((date): date is string => date != null).sort();
           if (dates.length) {
             setStartDate((current) => current || dates[0]);
@@ -637,6 +639,7 @@ export default function DashboardPage() {
   }), [baseFilteredRows, callJevStats, activeMinJevFlags, maxJevConfidence]);
 
   const calls = useMemo(() => summarizeCalls(filteredRows), [filteredRows]);
+  const overMaxCalls = useMemo(() => calls.filter((call) => call.totalScore > 180), [calls]);
   const teamMonthComparison = useMemo(() => {
     const summarizeTeamMonth = (team: string, month: string) => {
       if (!month) return { average: null, passRate: null, callCount: 0 };
@@ -738,7 +741,7 @@ export default function DashboardPage() {
   }
 
   async function removeIndividualCall(call: CallSummary) {
-    const callRows = rows.filter((row) => row.callKey === call.callKey);
+    const callRows = sourceRows.filter((row) => row.callKey === call.callKey);
     const ids = callRows.flatMap((row) => row.id ? [row.id] : []);
     if (ids.length !== callRows.length) {
       setRemoveCallError(`Cannot remove ${call.call}: one or more score row IDs are missing. Refresh the dashboard and try again.`);
@@ -771,7 +774,7 @@ export default function DashboardPage() {
         throw new Error("The server did not confirm removal of every score record. Refresh the dashboard to verify the call.");
       }
 
-      setRows((current) => current.filter((row) => row.callKey !== call.callKey));
+      setSourceRows((current) => current.filter((row) => row.callKey !== call.callKey));
       setRemoveCallMessage(`${label} and all ${ids.length} score records were removed.`);
     } catch (error) {
       setRemoveCallError(error instanceof Error ? error.message : "Call removal failed.");
@@ -900,11 +903,12 @@ export default function DashboardPage() {
   const meterBank = useMemo(() => {
     const byCall = isAgentView;
     const completeCallKeys = new Set(calls.map((call) => call.callKey));
+    const callLabels = new Map(calls.map((call) => [call.callKey, `${call.call} (${call.callType})`]));
     const completeRows = filteredRows.filter((row) => completeCallKeys.has(row.callKey));
     const values = new Map<string, Map<string, number[]>>();
     const teamTotals = new Map<string, { total: number; count: number }>();
     for (const row of completeRows) {
-      const label = byCall ? `${row.call} (${row.callType})` : row.agent;
+      const label = byCall ? callLabels.get(row.callKey)! : row.agent;
       const categories = values.get(label) ?? new Map<string, number[]>();
       const scores = categories.get(row.category) ?? [];
       scores.push(row.score);
@@ -1319,6 +1323,20 @@ export default function DashboardPage() {
           <div role="alert" className="mt-6 flex gap-3 border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm text-rose-900">
             <ShieldCheck size={18} className="mt-0.5 shrink-0" />
             <div><p className="font-bold">Could not load call scores</p><p className="mt-1 break-words">{error}</p></div>
+          </div>
+        )}
+
+        {overMaxCalls.length > 0 && (
+          <div role="alert" className="mt-6 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-bold">{overMaxCalls.length} {overMaxCalls.length === 1 ? "call exceeds" : "calls exceed"} 180 points after deduplication.</p>
+            <details className="mt-1">
+              <summary className="cursor-pointer">View affected calls</summary>
+              <ul className="mt-2 list-inside list-disc">
+                {overMaxCalls.map((call) => (
+                  <li key={call.callKey}>{call.agent} — {call.call}{call.date ? ` (${call.date})` : ""}: {call.totalScore} points</li>
+                ))}
+              </ul>
+            </details>
           </div>
         )}
 
