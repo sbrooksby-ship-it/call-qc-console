@@ -1,0 +1,57 @@
+type TeamAgent = {
+  name: string;
+  aliases?: string[];
+};
+
+export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
+  "Team Oswaldo": [
+    { name: "RAUL CANALES GALLEGOS" },
+    { name: "THELMA ALONDRA MONSIVAIS HERNANDEZ", aliases: ["Alondra", "Alondra Monsivais Hernandez"] },
+    { name: "JULIUS CARINAN" },
+    { name: "BERNADETTER TOROY" },
+    { name: "ADRIEL HEZRAÍ GÁMEZ GARCÍA" },
+  ],
+  "Team Jose": [
+    { name: "DENIA NAOMI CAZARES SALAZAR" },
+    { name: "FELIX LOPEZ GARZA" },
+    { name: "VIVIAN BANIQUED" },
+    { name: "MIGUEL ANGEL RODRIGUEZ SALAZAR", aliases: ["Miguel R", "Miguel Rodriguez Salazar"] },
+    { name: "NESTOR ALFREDO GOVEA GONZALEZ" },
+    { name: "FRANCISCO MIGUEL BAUTISTA MADRIGAL" },
+  ],
+  "Team Evanson": [
+    { name: "CARLOS FERNANDES" },
+    { name: "TYRONE MEREJILDO" },
+    { name: "ROSE FERDINAND" },
+    { name: "KARL NIKKO DE LEON" },
+    { name: "MICHAEL NKANTA" },
+  ],
+  "Team Tamara": [
+    { name: "JESUS ABELANTONIO MARTINEZ GUZMAN" },
+    { name: "PATRICK SAM-MBOMA" },
+    { name: "ELAINE BAGANGAN" },
+    { name: "IMELDA CARDONA CASILLAS" },
+    { name: "MICHEL ALEJANDRO SANDOVAL OCHOA" },
+  ],
+};
+
+function canonicalAgentName(name: string): string {
+  return name.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/\s+/g, " ").replace(/^franscisco\b/, "francisco");
+}
+
+export function matchesTeamAgent(agent: string, team: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(TEAM_AGENTS, team)) return false;
+  const members = TEAM_AGENTS[team];
+
+  const agentTokens = canonicalAgentName(agent).split(" ");
+  if (agentTokens.length === 1 && agentTokens[0] === "miguel") return false;
+  return members.some(({ name, aliases = [] }) =>
+    [name, ...aliases].some((candidate) => {
+      const candidateTokens = canonicalAgentName(candidate).split(" ");
+      return agentTokens.length <= candidateTokens.length
+        && agentTokens.every((token, index) =>
+          token.length > 0 && (token === candidateTokens[index]
+            || (index > 0 && token.length === 1 && candidateTokens[index].startsWith(token))));
+    }));
+}

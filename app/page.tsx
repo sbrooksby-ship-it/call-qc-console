@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Activity, ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BadgeCheck, Flag, Gauge, Leaf, PhoneCall, RefreshCw, RotateCcw, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
+import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import {
   CartesianGrid,
   Line,
@@ -118,12 +119,6 @@ const SECTION_ORDER = Object.values(SECTION_NAMES);
 const PREFIX_ORDER = ["BG", "ARC", "OE", "PE", "QC", "CL", "CC", "COMP"];
 const DEFAULT_AGENT_FILTER = "All agents";
 const DEFAULT_PASS_THRESHOLD = 80;
-const TEAM_AGENTS: Record<string, string[]> = {
-  "Team Oswaldo": ["Raul", "Alondra", "Julius", "Bernadetter", "Miguel H", "Adriel"],
-  "Team Jose": ["Denia", "Felix", "Vivian", "Miguel R", "Nestor", "Franscisco"],
-  "Team Evanson": ["Carlos", "Tyrone", "Rose", "Karl", "Michael"],
-  "Team Tamara": ["Roma", "Jesus", "Patrick", "Elaine", "Imelda", "Michel"],
-};
 const CRITERION_DESCRIPTIONS: Record<string, string> = {
   "ARC 1": "Did the team member create genuine ARC with the customer early in the call?",
   "ARC 2": "Did the team member recognize the customer's emotional state and adjust responses appropriately?",
@@ -337,28 +332,12 @@ function agentHue(name: string): number {
   return hue;
 }
 
-function canonicalAgentName(name: string): string {
-  const normalized = name.trim().toLocaleLowerCase().replace(/\s+/g, " ");
-  return normalized.startsWith("franscisco") ? `francisco${normalized.slice("franscisco".length)}` : normalized;
-}
-
 function matchesAgentFilter(agent: string, callType: ScoreRow["callType"], filter: string): boolean {
   if (filter === DEFAULT_AGENT_FILTER) return true;
   if (filter === "Sales" || filter === "Care") return callType === filter;
 
-  const teamAgents = TEAM_AGENTS[filter];
-  if (!teamAgents) return agent === filter;
-
-  const normalizedAgent = canonicalAgentName(agent);
-  const agentTokens = normalizedAgent.split(" ");
-  return teamAgents.some((teamAgent) => {
-    const teamAgentTokens = canonicalAgentName(teamAgent).split(" ");
-    return teamAgentTokens.every((token, index) => {
-      const agentToken = agentTokens[index];
-      return agentToken != null
-        && (token === agentToken || (token.length === 1 && agentToken.startsWith(token)));
-    });
-  });
+  if (!Object.prototype.hasOwnProperty.call(TEAM_AGENTS, filter)) return agent === filter;
+  return matchesTeamAgent(agent, filter);
 }
 
 function criterionDescription(category: string): string {
