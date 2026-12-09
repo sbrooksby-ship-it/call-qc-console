@@ -38,6 +38,9 @@ test("known short names, initials, accents and historical spelling are matched",
   for (const [name, team] of [
     ["  raul  ", "Team Oswaldo"],
     ["Alondra Monsivais Hernandez", "Team Oswaldo"],
+    ["Bernadette", "Team Oswaldo"],
+    ["Bernadette Toroy", "Team Oswaldo"],
+    ["Bernadetter", "Team Oswaldo"],
     ["Adriel Hezrai Gamez Garcia", "Team Oswaldo"],
     ["Miguel R", "Team Jose"],
     ["Miguel Rodriguez Salazar", "Team Jose"],
@@ -55,6 +58,7 @@ test("removed or conflicting names are not included", () => {
     ["Miguel", "Team Jose"],
     ["Roma", "Team Tamara"],
     ["Raul Someone Else", "Team Oswaldo"],
+    ["Bernadette Someone Else", "Team Oswaldo"],
     ["M", "Team Jose"],
   ]) {
     assert.equal(matchesTeamAgent(name, team), false, name);

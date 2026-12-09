@@ -8,7 +8,7 @@ export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
     { name: "RAUL CANALES GALLEGOS" },
     { name: "THELMA ALONDRA MONSIVAIS HERNANDEZ", aliases: ["Alondra", "Alondra Monsivais Hernandez"] },
     { name: "JULIUS CARINAN" },
-    { name: "BERNADETTER TOROY" },
+    { name: "BERNADETTER TOROY", aliases: ["Bernadette Toroy"] },
     { name: "ADRIEL HEZRAÍ GÁMEZ GARCÍA" },
   ],
   "Team Jose": [
