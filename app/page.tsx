@@ -121,7 +121,7 @@ const DEFAULT_PASS_THRESHOLD = 80;
 const TEAM_AGENTS: Record<string, string[]> = {
   "Team Oswaldo": ["Raul", "Alondra", "Julius", "Bernadetter", "Miguel H", "Adriel"],
   "Team Jose": ["Denia", "Felix", "Vivian", "Miguel R", "Nestor", "Franscisco"],
-  "Team Evansen": ["Carlos", "Tyrone", "Rose", "Karl", "Michael"],
+  "Team Evanson": ["Carlos", "Tyrone", "Rose", "Karl", "Michael"],
   "Team Tamara": ["Roma", "Jesus", "Patrick", "Elaine", "Imelda", "Michel"],
 };
 const CRITERION_DESCRIPTIONS: Record<string, string> = {
