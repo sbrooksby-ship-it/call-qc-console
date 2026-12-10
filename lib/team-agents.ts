@@ -12,26 +12,26 @@ export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
     { name: "ADRIEL HEZRAÍ GÁMEZ GARCÍA", aliases: ["Adriel Gamez"] },
   ],
   "Team Jose": [
-    { name: "DENIA NAOMI CAZARES SALAZAR" },
-    { name: "FELIX LOPEZ GARZA" },
+    { name: "DENIA NAOMI CAZARES SALAZAR", aliases: ["Denia Cazares"] },
+    { name: "FELIX LOPEZ GARZA", aliases: ["Felix Garza"] },
     { name: "VIVIAN BANIQUED" },
     { name: "MIGUEL ANGEL RODRIGUEZ SALAZAR", aliases: ["Miguel R", "Miguel Rodriguez Salazar"] },
-    { name: "NESTOR ALFREDO GOVEA GONZALEZ" },
-    { name: "FRANCISCO MIGUEL BAUTISTA MADRIGAL" },
+    { name: "NESTOR ALFREDO GOVEA GONZALEZ", aliases: ["Nestor Gonzalez"] },
+    { name: "FRANCISCO MIGUEL BAUTISTA MADRIGAL", aliases: ["Francisco Bautista"] },
   ],
   "Team Evanson": [
     { name: "CARLOS FERNANDES" },
     { name: "TYRONE MEREJILDO" },
     { name: "ROSE FERDINAND" },
-    { name: "KARL NIKKO DE LEON" },
+    { name: "KARL NIKKO DE LEON", aliases: ["Karl Leon"] },
     { name: "MICHAEL NKANTA" },
   ],
   "Team Tamara": [
-    { name: "JESUS ABELANTONIO MARTINEZ GUZMAN" },
+    { name: "JESUS ABELANTONIO MARTINEZ GUZMAN", aliases: ["Jesus Guzman"] },
     { name: "PATRICK SAM-MBOMA" },
     { name: "ELAINE BAGANGAN" },
     { name: "IMELDA CARDONA CASILLAS" },
-    { name: "MICHEL ALEJANDRO SANDOVAL OCHOA" },
+    { name: "MICHEL ALEJANDRO SANDOVAL OCHOA", aliases: ["Michel Sandoval", "Michel Sandobal"] },
   ],
 };
 
