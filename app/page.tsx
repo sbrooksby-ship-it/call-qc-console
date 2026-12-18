@@ -7,6 +7,7 @@ import MorphOrb from "@/components/MorphOrb";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
+import { comparisonMonths, monthlyTrends } from "@/lib/monthly-trend";
 import {
   CartesianGrid,
   Line,
@@ -231,6 +232,30 @@ function summarizeCalls(rows: ScoreRow[]): CallSummary[] {
     .map((call) => ({ ...call, percentage: (call.totalScore / 180) * 100 }));
 }
 
+function getCallJevStats(rows: ScoreRow[]) {
+  const stats = new Map<string, { flags: number; confidenceTotal: number; confidenceCount: number }>();
+  for (const row of rows) {
+    const current = stats.get(row.callKey) ?? { flags: 0, confidenceTotal: 0, confidenceCount: 0 };
+    if (row.jevStatus === "flag") current.flags += 1;
+    if (row.jevProbability != null) {
+      current.confidenceTotal += row.jevProbability;
+      current.confidenceCount += 1;
+    }
+    stats.set(row.callKey, current);
+  }
+  return stats;
+}
+
+function filterJevRows(rows: ScoreRow[], stats: ReturnType<typeof getCallJevStats>, minFlags: number, maxConfidence: number) {
+  return rows.filter((row) => {
+    const callStats = stats.get(row.callKey);
+    const confidence = callStats && callStats.confidenceCount > 0
+      ? callStats.confidenceTotal / callStats.confidenceCount * 100
+      : 0;
+    return (callStats?.flags ?? 0) >= minFlags && confidence <= maxConfidence;
+  });
+}
+
 function summarizeSections(rows: ScoreRow[]): SectionSummary[] {
   const callRowCounts = new Map<string, number>();
   for (const row of rows) {
@@ -440,6 +465,7 @@ export default function DashboardPage() {
   const [refreshCount, setRefreshCount] = useState(0);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [trendMonths, setTrendMonths] = useState<{ current: string; previous: string } | null>(null);
   const [agentFilter, setAgentFilter] = useState(DEFAULT_AGENT_FILTER);
   const [comparisonTeams, setComparisonTeams] = useState<string[]>(() => Object.keys(TEAM_AGENTS));
   const [comparisonMonthA, setComparisonMonthA] = useState("");
@@ -465,6 +491,13 @@ export default function DashboardPage() {
   const [uploadingWikiPdf, setUploadingWikiPdf] = useState(false);
   const wikiPdfInputRef = useRef<HTMLInputElement>(null);
   const callRowRefs = useRef(new Map<string, HTMLTableRowElement>());
+
+  useEffect(() => {
+    const updateMonths = () => setTrendMonths(comparisonMonths(new Date()));
+    updateMonths();
+    const timer = window.setInterval(updateMonths, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -556,29 +589,14 @@ export default function DashboardPage() {
     return matchesAgentFilter(row.agent, row.callType, agentFilter);
   }), [rows, startDate, endDate, agentFilter]);
 
-  const callJevStats = useMemo(() => {
-    const stats = new Map<string, { flags: number; confidenceTotal: number; confidenceCount: number }>();
-    for (const row of baseFilteredRows) {
-      const current = stats.get(row.callKey) ?? { flags: 0, confidenceTotal: 0, confidenceCount: 0 };
-      if (row.jevStatus === "flag") current.flags += 1;
-      if (row.jevProbability != null) {
-        current.confidenceTotal += row.jevProbability;
-        current.confidenceCount += 1;
-      }
-      stats.set(row.callKey, current);
-    }
-    return stats;
-  }, [baseFilteredRows]);
+  const callJevStats = useMemo(() => getCallJevStats(baseFilteredRows), [baseFilteredRows]);
   const maxJevFlags = Array.from(callJevStats.values())
     .reduce((maximum, { flags }) => Math.max(maximum, flags), 1);
   const activeMinJevFlags = Math.min(minJevFlags, maxJevFlags);
-  const filteredRows = useMemo(() => baseFilteredRows.filter((row) => {
-    const stats = callJevStats.get(row.callKey);
-    const confidence = stats && stats.confidenceCount > 0
-      ? stats.confidenceTotal / stats.confidenceCount * 100
-      : 0;
-    return (stats?.flags ?? 0) >= activeMinJevFlags && confidence <= maxJevConfidence;
-  }), [baseFilteredRows, callJevStats, activeMinJevFlags, maxJevConfidence]);
+  const filteredRows = useMemo(
+    () => filterJevRows(baseFilteredRows, callJevStats, activeMinJevFlags, maxJevConfidence),
+    [baseFilteredRows, callJevStats, activeMinJevFlags, maxJevConfidence],
+  );
 
   const calls = useMemo(() => summarizeCalls(filteredRows), [filteredRows]);
   const overMaxCalls = useMemo(() => calls.filter((call) => call.totalScore > 180), [calls]);
@@ -725,40 +743,45 @@ export default function DashboardPage() {
     }
   }
 
+  const currentTrendMonth = trendMonths?.current ?? "";
+  const previousTrendMonth = trendMonths?.previous ?? "";
+  const agentMonthTrends = useMemo(() => {
+    if (!currentTrendMonth || !previousTrendMonth) return monthlyTrends([], "", "");
+    const monthRows = rows.filter((row) =>
+      (row.date?.startsWith(`${currentTrendMonth}-`) || row.date?.startsWith(`${previousTrendMonth}-`))
+      && matchesAgentFilter(row.agent, row.callType, agentFilter));
+    const stats = getCallJevStats(monthRows);
+    const monthCalls = summarizeCalls(filterJevRows(monthRows, stats, activeMinJevFlags, maxJevConfidence));
+    return monthlyTrends(monthCalls, currentTrendMonth, previousTrendMonth);
+  }, [rows, currentTrendMonth, previousTrendMonth, agentFilter, activeMinJevFlags, maxJevConfidence]);
+
   const agentLeaderboard = useMemo(() => {
-    const midpoint = startDate && endDate
-      ? new Date(`${startDate}T00:00:00`).getTime()
-        + (new Date(`${endDate}T00:00:00`).getTime() - new Date(`${startDate}T00:00:00`).getTime()) / 2
-      : null;
-    const agentCalls = new Map<string, { all: number[]; firstHalf: number[]; secondHalf: number[] }>();
+    const agentCalls = new Map<string, number[]>();
 
     for (const call of calls) {
-      const current = agentCalls.get(call.agent) ?? { all: [], firstHalf: [], secondHalf: [] };
-      current.all.push(call.percentage);
-      if (midpoint != null && call.date) {
-        const callTime = new Date(`${call.date}T00:00:00`).getTime();
-        (callTime <= midpoint ? current.firstHalf : current.secondHalf).push(call.percentage);
-      }
-      agentCalls.set(call.agent, current);
+      const scores = agentCalls.get(call.agent) ?? [];
+      scores.push(call.percentage);
+      agentCalls.set(call.agent, scores);
     }
 
     const average = (scores: number[]) => scores.length
       ? scores.reduce((sum, score) => sum + score, 0) / scores.length
       : null;
     return Array.from(agentCalls, ([agent, scores]) => {
-      const firstHalfAverage = average(scores.firstHalf);
-      const secondHalfAverage = average(scores.secondHalf);
+      const months = agentMonthTrends.get(agent);
+      const currentAverage = months?.current.count ? months.current.total / months.current.count : null;
+      const previousAverage = months?.previous.count ? months.previous.total / months.previous.count : null;
       return {
         agent,
-        callsGraded: scores.all.length,
-        average: average(scores.all),
-        passRate: scores.all.filter((score) => score >= passThreshold).length / scores.all.length * 100,
-        trend: firstHalfAverage != null && secondHalfAverage != null
-          ? secondHalfAverage - firstHalfAverage
-          : null,
+        callsGraded: scores.length,
+        average: average(scores),
+        passRate: scores.filter((score) => score >= passThreshold).length / scores.length * 100,
+        trend: currentAverage != null && previousAverage != null ? currentAverage - previousAverage : null,
+        currentCount: months?.current.count ?? 0,
+        previousCount: months?.previous.count ?? 0,
       };
     }).sort((a, b) => (b.average ?? 0) - (a.average ?? 0) || a.agent.localeCompare(b.agent));
-  }, [calls, endDate, passThreshold, startDate]);
+  }, [calls, passThreshold, agentMonthTrends]);
   const scoreTrend = useMemo(() => {
     const weeklyScores = new Map<string, number[]>();
     for (const call of calls) {
@@ -1827,6 +1850,9 @@ export default function DashboardPage() {
                     </p>
                     <h2 className="mt-1 font-display text-lg font-bold text-slate-900">Agent leaderboard</h2>
                     <p className="mt-1 text-xs text-slate-500">Ranked by average call score · {calls.length} calls</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {trendMonths ? `Trend: ${formatMonth(currentTrendMonth)} vs ${formatMonth(previousTrendMonth)}, independent of the date range.` : "Loading monthly trend."}
+                    </p>
                   </div>
                   <div className="max-h-[520px] overflow-auto">
                     {agentLeaderboard.length ? (
@@ -1881,9 +1907,13 @@ export default function DashboardPage() {
                               <td className="border-b border-slate-100 px-3 py-2.5 text-right font-mono text-slate-600 tabular-nums">{agent.passRate.toFixed(1)}%</td>
                               <td className="border-b border-slate-100 py-2.5 pr-5 pl-3 text-right">
                                 {agent.trend == null ? (
-                                  <span className="text-xs text-slate-400">Not enough data</span>
+                                  <span className="text-xs text-slate-400">
+                                    {!trendMonths ? "Loading trend" : !agent.currentCount && !agent.previousCount
+                                      ? "No calls in either month"
+                                      : `No calls in ${formatMonth(!agent.currentCount ? currentTrendMonth : previousTrendMonth)}`}
+                                  </span>
                                 ) : (
-                                  <span className={`inline-flex items-center justify-end gap-1 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${agent.trend > 0 ? "bg-emerald-50 text-emerald-800" : agent.trend < 0 ? "bg-rose-50 text-rose-800" : "bg-slate-100 text-slate-500"}`}>
+                                  <span title={`${formatMonth(currentTrendMonth)}: ${agent.currentCount} calls; ${formatMonth(previousTrendMonth)}: ${agent.previousCount} calls`} className={`inline-flex items-center justify-end gap-1 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${agent.trend > 0 ? "bg-emerald-50 text-emerald-800" : agent.trend < 0 ? "bg-rose-50 text-rose-800" : "bg-slate-100 text-slate-500"}`}>
                                     {agent.trend > 0 ? <ArrowUpRight size={14} aria-hidden="true" /> : agent.trend < 0 ? <ArrowDownRight size={14} aria-hidden="true" /> : null}
                                     {agent.trend > 0 ? "+" : ""}{agent.trend.toFixed(1)} pts
                                   </span>
