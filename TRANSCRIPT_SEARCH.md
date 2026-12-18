@@ -28,7 +28,14 @@ occurred. Review answers and cited sources.
    embedding column. Access to the passage table and search functions is
    restricted to `service_role`. Updates to transcript text invalidate its
    passages, and deletion cascades.
-2. In a trusted environment with dependencies installed, securely configure
+2. To index from the dashboard, apply
+   `supabase/migrations/20261218210000_transcript_backfill_queue.sql` after the
+   transcript-insights migration. Deploy the web version, enter the compile
+   secret and use **Index transcripts**. Each confirmed batch handles at most
+   25 calls while the page remains open; repeat until complete. Processing
+   sends text to Gemini and can incur charges.
+
+   Alternatively, in a trusted environment with dependencies installed, securely configure
    `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
    `GEMINI_API_KEY`, then run:
 

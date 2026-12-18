@@ -20,16 +20,29 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    source-hash-checked save function. It does not alter transcript content.
    If applied in the SQL editor, reconcile the migration history before using
    the Supabase CLI; do not apply it twice.
-2. In a trusted environment, configure `NEXT_PUBLIC_SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY` securely. Do not paste
-   credentials or raw transcripts into chat or commit them.
-3. After checking Gemini costs, run a small batch:
+2. To use the dashboard buttons, also apply
+   `supabase/migrations/20261218210000_transcript_backfill_queue.sql`, then
+   deploy the web version with `COMPILE_WIKI_SECRET`, `GEMINI_API_KEY`,
+   `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` configured
+   server-side. Store keys and the compile secret as Cloudflare secrets.
+   The queue function is executable only by `service_role`.
+3. Enter the compile secret in the dashboard and choose **Tag transcripts**.
+   Each confirmed batch processes up to 25 calls, one request at a time; the
+   page must remain open. Pause waits for the current call to finish. Run more
+   batches until complete. **Index transcripts** separately builds passage
+   embeddings for transcript search. Both send scrubbed text to Gemini and
+   may incur charges. After an interruption or error, enter the secret and
+   retry; already processed calls are skipped.
+
+   Alternatively, in a trusted environment configure
+   `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY`
+   securely, and run:
 
    ```sh
    node scripts/analyze-transcripts.mjs 25
    ```
 
-   The optional limit defaults to 25 and cannot exceed 1000 per run. Scrubbed
+   The optional CLI limit defaults to 25 and cannot exceed 1000 per run. Scrubbed
    transcript text is sent to Gemini. The script skips previously analyzed
    transcripts and can be rerun after an error; it stops rather than silently
    accepting invalid model output. Changes to transcript text remove its stale

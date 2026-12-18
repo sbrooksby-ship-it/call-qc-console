@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Activity, ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BadgeCheck, Flag, Gauge, Leaf, PhoneCall, RefreshCw, RotateCcw, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
+import TranscriptBackfill from "@/components/TranscriptBackfill";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
@@ -483,6 +484,7 @@ export default function DashboardPage() {
   const [removeCallError, setRemoveCallError] = useState("");
   const [removeCallMessage, setRemoveCallMessage] = useState("");
   const [compilingWiki, setCompilingWiki] = useState(false);
+  const [processingTranscripts, setProcessingTranscripts] = useState(false);
   const [compileProgress, setCompileProgress] = useState<{ processed: number; total: number; message: string } | null>(null);
   const [compileMessage, setCompileMessage] = useState("");
   const [compileError, setCompileError] = useState("");
@@ -1082,25 +1084,31 @@ export default function DashboardPage() {
                 value={compileSecret}
                 onChange={(event) => setCompileSecret(event.target.value)}
                 placeholder="Compile secret"
-                disabled={compilingWiki || uploadingWikiPdf}
+                disabled={compilingWiki || uploadingWikiPdf || processingTranscripts}
                 className="h-8 w-36 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-sm text-white outline-none placeholder:text-emerald-100/60 transition focus:border-lime-300/50 focus:bg-white/[0.08] focus:ring-2 focus:ring-lime-300/20 disabled:opacity-60 sm:w-40"
               />
               <button
                 type="button"
                 onClick={() => void compileKnowledgeWiki()}
-                disabled={compilingWiki || uploadingWikiPdf || !compileSecret.trim()}
+                disabled={compilingWiki || uploadingWikiPdf || processingTranscripts || !compileSecret.trim()}
                 className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-white/15 bg-lime-300 px-3 text-sm font-bold text-[#173d32] shadow-[0_8px_24px_-8px_rgba(190,242,100,0.8)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {compilingWiki ? <RefreshCw size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
                 <span>{compilingWiki ? "Compiling..." : "Compile Knowledge Wiki"}</span>
               </button>
             </div>
+            <TranscriptBackfill
+              secret={compileSecret}
+              busy={compilingWiki || uploadingWikiPdf || processingTranscripts}
+              setBusy={setProcessingTranscripts}
+              clearSecret={() => setCompileSecret("")}
+            />
             <input
               ref={wikiPdfInputRef}
               type="file"
               accept="application/pdf,.pdf"
               aria-label="Choose a PDF document to add to the Knowledge Wiki"
-              disabled={compilingWiki || uploadingWikiPdf}
+              disabled={compilingWiki || uploadingWikiPdf || processingTranscripts}
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 setWikiPdf(file);
@@ -1120,13 +1128,13 @@ export default function DashboardPage() {
                   value={wikiPdfTitle}
                   onChange={(event) => setWikiPdfTitle(event.target.value)}
                   placeholder="Document title"
-                  disabled={compilingWiki || uploadingWikiPdf}
+                  disabled={compilingWiki || uploadingWikiPdf || processingTranscripts}
                   className="h-8 w-36 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-sm text-white outline-none placeholder:text-emerald-100/60 focus:border-lime-300/50 disabled:opacity-60"
                 />
                 <button
                   type="button"
                   onClick={() => void uploadWikiPdf()}
-                  disabled={compilingWiki || uploadingWikiPdf || !compileSecret.trim() || !wikiPdfTitle.trim()}
+                  disabled={compilingWiki || uploadingWikiPdf || processingTranscripts || !compileSecret.trim() || !wikiPdfTitle.trim()}
                   className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.08] px-3 text-sm font-semibold text-white transition hover:bg-white/[0.14] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {uploadingWikiPdf

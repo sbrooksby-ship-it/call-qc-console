@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { splitTranscript } from "../lib/transcript-chunks.mjs";
+import { embedTranscript } from "../lib/transcript-processing.mjs";
 
 const { NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY } = process.env;
 if (!NEXT_PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !GEMINI_API_KEY) {
@@ -32,34 +32,7 @@ for (;;) {
       skipped += 1;
       continue;
     }
-    const chunks = splitTranscript(text);
-    const embeddings = [];
-    for (let offset = 0; offset < chunks.length; offset += 10) {
-      const batch = chunks.slice(offset, offset + 10);
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-        body: JSON.stringify({
-          requests: batch.map((content) => ({
-            model: "models/gemini-embedding-001",
-            content: { parts: [{ text: content }] },
-            outputDimensionality: 768,
-          })),
-        }),
-      });
-      if (!response.ok) throw new Error(`Embedding request failed (${response.status}); rerun to resume.`);
-      const result = await response.json();
-      if (!Array.isArray(result.embeddings) || result.embeddings.length !== batch.length) {
-        throw new Error("Embedding service returned an unexpected batch size.");
-      }
-      for (let index = 0; index < batch.length; index += 1) {
-        const values = result.embeddings[index]?.values;
-        if (!Array.isArray(values) || values.length !== 768 || values.some((value) => !Number.isFinite(value))) {
-          throw new Error("Embedding service returned an invalid vector.");
-        }
-        embeddings.push({ content: batch[index], embedding: values });
-      }
-    }
+    const embeddings = await embedTranscript(text, GEMINI_API_KEY);
     const sourceHash = createHash("md5").update(text, "utf8").digest("hex");
     const { error: saveError } = await supabase.rpc("replace_transcript_chunks", {
       p_transcript_id: transcript.id, p_source_hash: sourceHash, p_chunks: embeddings,
