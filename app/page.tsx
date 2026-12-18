@@ -1087,6 +1087,13 @@ export default function DashboardPage() {
                 disabled={compilingWiki || uploadingWikiPdf || processingTranscripts}
                 className="h-8 w-36 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-sm text-white outline-none placeholder:text-emerald-100/60 transition focus:border-lime-300/50 focus:bg-white/[0.08] focus:ring-2 focus:ring-lime-300/20 disabled:opacity-60 sm:w-40"
               />
+              {compileSecret && (
+                <button type="button" onClick={() => setCompileSecret("")}
+                  disabled={compilingWiki || uploadingWikiPdf || processingTranscripts}
+                  className="rounded-lg border border-white/15 px-2 py-1.5 text-xs text-white disabled:opacity-50">
+                  Clear secret
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void compileKnowledgeWiki()}
@@ -1101,7 +1108,6 @@ export default function DashboardPage() {
               secret={compileSecret}
               busy={compilingWiki || uploadingWikiPdf || processingTranscripts}
               setBusy={setProcessingTranscripts}
-              clearSecret={() => setCompileSecret("")}
             />
             <input
               ref={wikiPdfInputRef}

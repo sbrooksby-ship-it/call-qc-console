@@ -6,10 +6,9 @@ type Props = {
   secret: string;
   busy: boolean;
   setBusy: (busy: boolean) => void;
-  clearSecret: () => void;
 };
 
-export default function TranscriptBackfill({ secret, busy, setBusy, clearSecret }: Props) {
+export default function TranscriptBackfill({ secret, busy, setBusy }: Props) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -48,7 +47,6 @@ export default function TranscriptBackfill({ secret, busy, setBusy, clearSecret 
     } finally {
       setRunning(false);
       setBusy(false);
-      clearSecret();
     }
   }
 

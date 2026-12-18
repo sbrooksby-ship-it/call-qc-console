@@ -31,8 +31,9 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    page must remain open. Pause waits for the current call to finish. Run more
    batches until complete. **Index transcripts** separately builds passage
    embeddings for transcript search. Both send scrubbed text to Gemini and
-   may incur charges. After an interruption or error, enter the secret and
-   retry; already processed calls are skipped.
+   may incur charges. The secret stays in page memory between batches, not
+   browser storage; use **Clear secret** or reload the page to remove it. After
+   an interruption or error, retry; already processed calls are skipped.
 
    Alternatively, in a trusted environment configure
    `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GEMINI_API_KEY`
