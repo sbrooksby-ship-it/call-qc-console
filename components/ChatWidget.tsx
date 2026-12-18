@@ -86,7 +86,7 @@ export default function ChatWidget() {
               </span>
               <div>
                 <h2 className="font-display text-sm font-bold">AI Assistant</h2>
-                <p className="text-xs text-emerald-100/75">Knowledge Wiki answers</p>
+                <p className="text-xs text-emerald-100/75">Call and Knowledge Wiki answers</p>
               </div>
             </div>
             <button
@@ -102,7 +102,7 @@ export default function ChatWidget() {
           <div ref={messageListRef} aria-live="polite" className="flex-1 space-y-4 overflow-y-auto bg-slate-50 p-4">
             {messages.length === 0 && (
               <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-600">
-                Ask a question about call quality, coaching guidance, or the Knowledge Wiki.
+                Ask a question about calls, call quality, coaching guidance, or the Knowledge Wiki.
               </div>
             )}
             {messages.map((message, index) => (
