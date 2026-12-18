@@ -6,6 +6,7 @@ const expectedTeams: Record<string, string[]> = {
   "Team Oswaldo": [
     "RAUL CANALES GALLEGOS", "THELMA ALONDRA MONSIVAIS HERNANDEZ",
     "JULIUS CARINAN", "BERNADETTER TOROY", "ADRIEL HEZRAÍ GÁMEZ GARCÍA",
+    "MARIZ", "DANILYN",
   ],
   "Team Jose": [
     "DENIA NAOMI CAZARES SALAZAR", "FELIX LOPEZ GARZA", "VIVIAN BANIQUED",
@@ -76,4 +77,30 @@ test("removed or conflicting names are not included", () => {
     assert.equal(matchesTeamAgent(name, team), false, name);
   }
   assert.equal(matchesTeamAgent("Raul", "__proto__"), false);
+});
+
+test("requested agents appear only under their team leads", () => {
+  for (const [name, team] of [
+    ["Mariz", "Team Oswaldo"],
+    ["Mariz Example", "Team Oswaldo"],
+    ["Danilyn", "Team Oswaldo"],
+    ["Danilyn Example", "Team Oswaldo"],
+    ["Nestor", "Team Jose"],
+    ["Nestor Govea", "Team Jose"],
+    ["Vivian", "Team Jose"],
+    ["Vivian Baniqued", "Team Jose"],
+    ["Vivan", "Team Jose"],
+    ["Vivan Baniqued", "Team Jose"],
+    ["Elaine", "Team Tamara"],
+    ["Elaine Bagangan", "Team Tamara"],
+  ]) {
+    for (const candidate of Object.keys(TEAM_AGENTS)) {
+      assert.equal(matchesTeamAgent(name, candidate), candidate === team, `${name}: ${candidate}`);
+    }
+  }
+  assert.equal(matchesTeamAgent("Mariza", "Team Oswaldo"), false);
+  assert.equal(matchesTeamAgent("Danilynn", "Team Oswaldo"), false);
+  assert.equal(matchesTeamAgent("Nestorino", "Team Jose"), false);
+  assert.equal(matchesTeamAgent("Viviana", "Team Jose"), false);
+  assert.equal(matchesTeamAgent("Elaina", "Team Tamara"), false);
 });

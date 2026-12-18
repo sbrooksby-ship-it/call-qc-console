@@ -1,6 +1,7 @@
 type TeamAgent = {
   name: string;
   aliases?: string[];
+  matchFirstName?: boolean;
 };
 
 export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
@@ -10,13 +11,15 @@ export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
     { name: "JULIUS CARINAN" },
     { name: "BERNADETTER TOROY", aliases: ["Bernadette Toroy", "Bernadette Arana"] },
     { name: "ADRIEL HEZRAÍ GÁMEZ GARCÍA", aliases: ["Adriel Gamez"] },
+    { name: "MARIZ", matchFirstName: true },
+    { name: "DANILYN", matchFirstName: true },
   ],
   "Team Jose": [
     { name: "DENIA NAOMI CAZARES SALAZAR", aliases: ["Denia Cazares"] },
     { name: "FELIX LOPEZ GARZA", aliases: ["Felix Garza"] },
-    { name: "VIVIAN BANIQUED" },
+    { name: "VIVIAN BANIQUED", aliases: ["Vivan"], matchFirstName: true },
     { name: "MIGUEL ANGEL RODRIGUEZ SALAZAR", aliases: ["Miguel R", "Miguel Rodriguez Salazar"] },
-    { name: "NESTOR ALFREDO GOVEA GONZALEZ", aliases: ["Nestor Gonzalez"] },
+    { name: "NESTOR ALFREDO GOVEA GONZALEZ", aliases: ["Nestor Gonzalez"], matchFirstName: true },
     { name: "FRANCISCO MIGUEL BAUTISTA MADRIGAL", aliases: ["Francisco Bautista"] },
   ],
   "Team Evanson": [
@@ -29,7 +32,7 @@ export const TEAM_AGENTS: Record<string, TeamAgent[]> = {
   "Team Tamara": [
     { name: "JESUS ABELANTONIO MARTINEZ GUZMAN", aliases: ["Jesus Guzman"] },
     { name: "PATRICK SAM-MBOMA" },
-    { name: "ELAINE BAGANGAN" },
+    { name: "ELAINE BAGANGAN", matchFirstName: true },
     { name: "IMELDA CARDONA CASILLAS" },
     { name: "MICHEL ALEJANDRO SANDOVAL OCHOA", aliases: ["Michel Sandoval", "Michel Sandobal"] },
   ],
@@ -46,12 +49,13 @@ export function matchesTeamAgent(agent: string, team: string): boolean {
 
   const agentTokens = canonicalAgentName(agent).split(" ");
   if (agentTokens.length === 1 && agentTokens[0] === "miguel") return false;
-  return members.some(({ name, aliases = [] }) =>
+  return members.some(({ name, aliases = [], matchFirstName }) =>
     [name, ...aliases].some((candidate) => {
       const candidateTokens = canonicalAgentName(candidate).split(" ");
-      return agentTokens.length <= candidateTokens.length
+      return (matchFirstName && agentTokens[0] === candidateTokens[0])
+        || (agentTokens.length <= candidateTokens.length
         && agentTokens.every((token, index) =>
           token.length > 0 && (token === candidateTokens[index]
-            || (index > 0 && token.length === 1 && candidateTokens[index].startsWith(token))));
+            || (index > 0 && token.length === 1 && candidateTokens[index].startsWith(token)))));
     }));
 }
