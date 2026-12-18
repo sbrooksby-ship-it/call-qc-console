@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
+import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
 import {
   CartesianGrid,
   Line,
@@ -163,43 +164,6 @@ function text(value: unknown): string {
   return value == null ? "" : String(value).trim();
 }
 
-function normalizedDateYear(year: number, month: number): number {
-  return month === 10 && year === 2010 ? 2026 : year;
-}
-
-function normalizeTrendDate(date: string): string {
-  return date.replace(/^\d{4}-10-/, "2026-10-");
-}
-
-function parseDate(value: unknown): string | null {
-  const raw = text(value);
-  const fullDate = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-  if (fullDate) {
-    const year = normalizedDateYear(Number(fullDate[1]), Number(fullDate[2]));
-    return `${year}-${fullDate[2].padStart(2, "0")}-${fullDate[3].padStart(2, "0")}`;
-  }
-
-  const currentYear = new Date().getFullYear();
-  const datedRangeStart = raw.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-]\d{1,2})?\s*(?:[-–—]|to)\s*\d{1,2}[/-]\d{1,2}/i);
-  if (datedRangeStart) {
-    return `${currentYear}-${datedRangeStart[1].padStart(2, "0")}-${datedRangeStart[2].padStart(2, "0")}`;
-  }
-
-  const compactDateRange = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{1,2})$/);
-  if (compactDateRange && Number(compactDateRange[3]) >= Number(compactDateRange[2]) && Number(compactDateRange[3]) <= 31) {
-    return `${currentYear}-${compactDateRange[1].padStart(2, "0")}-${compactDateRange[2].padStart(2, "0")}`;
-  }
-
-  const shortDate = raw.match(/(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?/);
-  if (!shortDate) return null;
-  const month = Number(shortDate[1]);
-  let year = shortDate[3] ? Number(shortDate[3]) : new Date().getFullYear();
-  if (month === 10 && year === 10) year = 2026;
-  if (year < 100) year += 2000;
-  year = normalizedDateYear(year, month);
-  return `${year}-${month.toString().padStart(2, "0")}-${shortDate[2].padStart(2, "0")}`;
-}
-
 function sectionName(category: string): string {
   const upper = category.toUpperCase();
   const prefix = PREFIX_ORDER.find((item) => upper.startsWith(item));
@@ -212,15 +176,13 @@ function normalizeRows(rows: RawScoreRow[]): ScoreRow[] {
     const call = text(row.call_id ?? row.Call) || "Unknown call";
     const id = typeof row.id === "string" || typeof row.id === "number" ? String(row.id) : "";
     const category = text(row.category ?? row.Category) || "Other";
-    const date = parseDate(row.date_range ?? row.Date);
+    const date = effectiveCallDate(row.call_date, row.date_range ?? row.Date);
     const callTypeText = text(row["Call Type"] ?? row.call_type).toLowerCase();
     const callType = callTypeText === "sales" || callTypeText === "care"
       ? (callTypeText === "sales" ? "Sales" : "Care")
       : call.toLowerCase().includes("sales") ? "Sales" : "Care";
     const scoreValue = Number(row.score ?? row.Score);
-    const dateRange = text(row.date_range ?? row.Date).toLowerCase() || date || "unknowndate";
-    const cleanCallId = call.replace(/\s*\((Care|Sales)\)\s*$/i, "").toLowerCase();
-    const callKey = `${agent.toLowerCase()}||${dateRange}||${cleanCallId}`;
+    const callKey = callDateKey(date, agent, call);
     const jevValue = row.jev_prob == null || text(row.jev_prob) === "" ? null : Number(row.jev_prob);
 
     return {
@@ -472,6 +434,7 @@ function SortableHeader({
 export default function DashboardPage() {
   const [sourceRows, setSourceRows] = useState<ScoreRow[]>([]);
   const rows = useMemo(() => deduplicateCallCategories(sourceRows), [sourceRows]);
+  const invalidDateCount = sourceRows.filter((row) => !row.date).length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
@@ -587,7 +550,7 @@ export default function DashboardPage() {
   const isAgentView = !["All agents", "Sales", "Care"].includes(agentFilter) && !isTeamFilter;
   const isAgentGroupFilter = agentFilter === "All agents" || isTeamFilter;
   const baseFilteredRows = useMemo(() => rows.filter((row) => {
-    if ((startDate || endDate) && !row.date) return false;
+    if (!row.date) return false;
     if (startDate && row.date && row.date < startDate) return false;
     if (endDate && row.date && row.date > endDate) return false;
     return matchesAgentFilter(row.agent, row.callType, agentFilter);
@@ -800,10 +763,9 @@ export default function DashboardPage() {
     const weeklyScores = new Map<string, number[]>();
     for (const call of calls) {
       if (!call.date) continue;
-      const normalizedDate = normalizeTrendDate(call.date);
-      const week = normalizedDate.startsWith("2026-10-")
-        ? normalizedDate
-        : weekStart(normalizedDate);
+      const week = call.date.startsWith("2026-10-")
+        ? call.date
+        : weekStart(call.date);
       const scores = weeklyScores.get(week) ?? [];
       scores.push(call.percentage);
       weeklyScores.set(week, scores);
@@ -1302,6 +1264,12 @@ export default function DashboardPage() {
           <div role="alert" className="mt-6 flex gap-3 border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm text-rose-900">
             <ShieldCheck size={18} className="mt-0.5 shrink-0" />
             <div><p className="font-bold">Could not load call scores</p><p className="mt-1 break-words">{error}</p></div>
+          </div>
+        )}
+
+        {invalidDateCount > 0 && (
+          <div role="alert" className="mt-6 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {invalidDateCount.toLocaleString()} score {invalidDateCount === 1 ? "row has" : "rows have"} an invalid or missing date and {invalidDateCount === 1 ? "is" : "are"} excluded from date-filtered results.
           </div>
         )}
 
