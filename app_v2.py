@@ -11,6 +11,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 import google.generativeai as genai
 from supabase import create_client
+from call_dates import parse_call_date
 
 # -------------------------------------------------------------------------
 # 1. PAGE CONFIGURATION & STYLING
@@ -235,6 +236,7 @@ def load_call_scores():
     if df.empty: return df
     df = df.rename(columns={
         "date_range": "Date",
+        "call_date": "Call_Date",
         "agent_name": "Agent",
         "call_id": "Call",
         "category": "Category",
@@ -451,10 +453,13 @@ if selected_tab == "📊 Performance Dashboard":
             df['Agent'] = df['Agent'].astype(str).str.strip()
             df['Call'] = df['Call'].astype(str).str.strip()
 
-            # 2. Extract first valid MM/DD date from the date string
-            extracted_date = df['Date'].astype(str).str.extract(r'(\d{1,2}[-/]\d{1,2})')[0]
-            extracted_date = extracted_date.str.replace('-', '/')
-            df['Clean_Date'] = pd.to_datetime(extracted_date + "/2026", errors='coerce')
+            # Use call_date when present; otherwise use the legacy date_range.
+            call_dates = df.get('Call_Date', pd.Series('', index=df.index)).fillna('').astype(str).str.strip()
+            date_values = call_dates.where(call_dates.ne(''), df['Date'])
+            df['Clean_Date'] = pd.to_datetime(date_values.map(parse_call_date), errors='coerce')
+            invalid_dates = df['Clean_Date'].isna().sum()
+            if invalid_dates:
+                st.sidebar.warning(f"{invalid_dates:,} score rows have an invalid or missing date.")
 
             # 3. Create the bulletproof Unique Key for grouping all 36 questions
             df['Unique_Row_ID'] = (
@@ -514,7 +519,7 @@ if selected_tab == "📊 Performance Dashboard":
             compare_mode = st.sidebar.checkbox("⚖️ Enable Date Comparison Mode", value=False)
             start_date_2, end_date_2 = None, None
 
-            if compare_mode:
+            if compare_mode and start_date and end_date:
                 st.sidebar.markdown("**COMPARE AGAINST:**")
                 date_range_2 = st.sidebar.date_input("SELECT SECOND DATE RANGE", value=(min_date.date(), max_date.date()), min_value=min_date.date(), max_value=max_date.date())
                 start_date_2, end_date_2 = date_range_2 if len(date_range_2) == 2 else (date_range_2[0], max_date.date())
