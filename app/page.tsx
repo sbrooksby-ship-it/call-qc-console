@@ -72,11 +72,11 @@ type WikiCompileEvent =
   | { type: "complete"; processed: number; total: number }
   | { type: "error"; message: string };
 
-async function submitChatMessage(message: string, signal: AbortSignal): Promise<string> {
+async function submitChatMessage(message: string, signal: AbortSignal, startDate: string, endDate: string): Promise<string> {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, startDate, endDate }),
     signal,
   });
   if (!response.ok) {
@@ -2111,7 +2111,7 @@ export default function DashboardPage() {
           </>
         )}
       </div>
-      <MorphOrb onSubmit={submitChatMessage} />
+      <MorphOrb onSubmit={(message, signal) => submitChatMessage(message, signal, startDate, endDate)} />
     </main>
   );
 }

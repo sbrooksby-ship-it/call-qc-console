@@ -5,6 +5,17 @@ passages. It also looks up an exact numeric call ID when supplied. Search result
 are samples, not a basis for corpus-wide counts or claims that something never
 occurred. Review answers and cited sources.
 
+For call coaching, the chat also loads the call's rubric criteria and scores.
+Written coaching feedback is not used. Direct transcripts longer than 24,000
+characters and large scorecards are truncated and identified as incomplete.
+The assistant should cite the call and relevant criteria; its suggestions are
+not verified facts. Rankings use a separate database query, not search samples,
+and default to the dashboard's selected start and end dates unless the user
+specifies another period. They follow the dashboard's scored-row aggregation:
+more than five rows, total points out of 180, and the same effective-date and
+call-ID deduplication rules. Results are limited to ten, with ties ordered by
+date, agent and call ID. Other dashboard filters are not applied.
+
 ## Before deployment
 
 - The chat endpoint is public and uses a server-side service-role key. Anyone
@@ -28,6 +39,9 @@ occurred. Review answers and cited sources.
    embedding column. Access to the passage table and search functions is
    restricted to `service_role`. Updates to transcript text invalidate its
    passages, and deletion cascades.
+   Apply `supabase/migrations/20261222000000_chat_call_rankings.sql` before
+   deploying chat ranking changes. It adds a service-role-only ranking function
+   and does not modify existing call scores.
 2. To index from the dashboard, apply
    `supabase/migrations/20261218210000_transcript_backfill_queue.sql` after the
    transcript-insights migration. Deploy the web version, enter the compile
