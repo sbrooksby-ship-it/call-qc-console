@@ -107,7 +107,11 @@ cancellation labels (including "cancelation") into an
 shows counts for distinct additional topics such as refund requests, not a
 list of repetitive original labels; stored tags are unchanged.
 Order cancellations and account or subscription pauses and holds remain separate
-from cancellations. Percentages use the top 15 displayed groups.
+from account cancellations. Requested order or shipment delays and orders
+placed on hold are grouped with account and subscription pauses. Restarts,
+reactivations, and reinstatements share a reactivation group; accompanying
+order placement appears as a subcategory. Percentages use the top 15 displayed
+groups, and subcategory percentages use their parent group's count.
 
 Obvious duplicate topic labels and common dissatisfaction reasons are combined
 for display. Reason groups do not list individual wording variations.

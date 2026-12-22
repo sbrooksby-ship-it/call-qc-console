@@ -28,6 +28,9 @@ test("renders merged reasons without dropdowns and meaningful topic details with
       { label: "Account Cancellation", count: 48 },
       { label: "Account Cancellation And Billing Inquiry", count: 2 },
       { label: "Cancel Order", count: 7 },
+      { label: "Restart subscription", count: 7 },
+      { label: "Account reactivation and order placement", count: 3 },
+      { label: "Delay upcoming shipment", count: 4 },
     ],
     sentiments: [], outcomes: [], satisfaction: [], cancellation: [],
     followups: [], escalations: [],
@@ -47,15 +50,18 @@ test("renders merged reasons without dropdowns and meaningful topic details with
     secret: "", setSecret: () => {}, onBack: () => {},
   }));
   const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g);
-  assert.equal(details.length, 1);
+  assert.equal(details.length, 2);
   assert.doesNotMatch(details[0], /<details[^>]*\bopen\b/);
-  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*150 · 95\.5%/);
+  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*150 · 87\.7%/);
   assert.doesNotMatch(details[0], /Cancel Subscription<\/span>/);
   assert.doesNotMatch(details[0], /Account Cancellation<\/span>/);
   assert.match(details[0], /Billing inquiry[\s\S]*?2 · 1\.3%/);
   assert.doesNotMatch(details[0], /Account Cancellation And Billing Inquiry/);
   assert.doesNotMatch(details[0], /Cancel Order/);
-  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>7 · 4\.5%/);
+  assert.match(details[1], /Account &amp; subscription reactivation[\s\S]*10 · 5\.8%/);
+  assert.match(details[1], /Order placement[\s\S]*?3 · 30\.0%/);
+  assert.match(html, /Account &amp; subscription pause or hold<\/span><span[^>]*>4 · 2\.3%/);
+  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>7 · 4\.1%/);
   assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
   assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
   assert.match(html, /A call may appear in multiple groups/);
