@@ -4,6 +4,19 @@ on:
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
+    inputs:
+      tag_only:
+        description: "Continue tagging without repeating the Drive sync"
+        type: boolean
+        default: false
+      after_id:
+        description: "Internal continuation cursor"
+        type: string
+        default: ""
+      failed_so_far:
+        description: "Internal validation failure count"
+        type: string
+        default: "0"
 
 permissions:
   contents: read
@@ -11,9 +24,11 @@ permissions:
 concurrency:
   group: drive-transcript-sync
   cancel-in-progress: false
+  queue: max
 
 jobs:
   sync:
+    if: ${{ !inputs.tag_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -32,16 +47,32 @@ jobs:
 
   tag:
     needs: sync
+    if: ${{ !cancelled() && (needs.sync.result == 'success' || (needs.sync.result == 'skipped' && inputs.tag_only)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Tag up to 100 transcripts
+      - name: Tag up to 500 transcripts
+        id: tag
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAG_AFTER_ID: ${{ inputs.after_id }}
+          TAG_PRIOR_FAILED: ${{ inputs.failed_so_far }}
         run: node scripts/tag-pending-transcripts.mjs
+      - name: Queue the next tagging batch
+        if: ${{ !cancelled() && steps.tag.outputs.has_more == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_AFTER_ID: ${{ steps.tag.outputs.after_id }}
+          FAILED_SO_FAR: ${{ steps.tag.outputs.failed_so_far }}
+        run: |
+          gh workflow run sync-drive-transcripts.yml --ref "$GITHUB_REF_NAME" \
+            -f tag_only=true -f after_id="$NEXT_AFTER_ID" -f failed_so_far="$FAILED_SO_FAR"
