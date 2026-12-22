@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { ArrowLeft, Leaf, LockKeyhole, RefreshCw, Sparkles } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { groupInsightTopics, type TopicGroup } from "@/lib/insight-topics";
 
 type Count = { label: string; count: number };
 type Overview = {
@@ -32,7 +33,7 @@ function label(value: string) {
   return value === "not_analyzed" ? "Not analyzed for this field" : value.replace(/_/g, " ");
 }
 
-function Breakdown({ title, data, description }: { title: string; data: Count[]; description: string }) {
+function Breakdown({ title, data, description }: { title: string; data: (Count | TopicGroup)[]; description: string }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -42,10 +43,29 @@ function Breakdown({ title, data, description }: { title: string; data: Count[];
         <ul className="mt-5 space-y-3">
           {data.map((item) => (
             <li key={item.label}>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="capitalize text-slate-700">{label(item.label)}</span>
-                <span className="font-mono text-xs text-slate-600">{item.count.toLocaleString()} · {(item.count / total * 100).toFixed(1)}%</span>
-              </div>
+              {"variants" in item && (item.variants.length > 1 || item.variants[0]?.label !== item.label) ? (
+                <details className="group">
+                  <summary className="cursor-pointer rounded text-sm text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                    <span className="ml-1 inline-flex w-[calc(100%-1.5rem)] items-center justify-between gap-3 align-top">
+                      <span>{item.label}</span>
+                      <span className="shrink-0 font-mono text-xs text-slate-600">{item.count.toLocaleString()} · {(item.count / total * 100).toFixed(1)}%</span>
+                    </span>
+                  </summary>
+                  <ul aria-label={`${item.label} variations`} className="mt-3 space-y-2 border-l-2 border-emerald-100 pl-4">
+                    {item.variants.map((variant) => (
+                      <li key={variant.label} className="flex items-center justify-between gap-3 text-xs text-slate-600">
+                        <span className="capitalize">{label(variant.label)}</span>
+                        <span className="shrink-0 font-mono">{variant.count.toLocaleString()}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="capitalize text-slate-700">{label(item.label)}</span>
+                  <span className="font-mono text-xs text-slate-600">{item.count.toLocaleString()} · {(item.count / total * 100).toFixed(1)}%</span>
+                </div>
+              )}
               <div className="mt-1.5 h-2 rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-emerald-600" style={{ width: `${item.count / total * 100}%` }} />
               </div>
@@ -162,7 +182,8 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
                 Older tags do not contain the new satisfaction and cancellation fields.
               </p>
               <div className="grid gap-4 lg:grid-cols-2">
-                <Breakdown title="Top call topics" data={overview.topics} description="Top 15 suggested topics; percentages are of these displayed topics." />
+                <Breakdown title="Top call topics" data={groupInsightTopics(overview.topics).slice(0, 15)}
+                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand cancellation to see original labels and counts." />
                 <Breakdown title="AI sentiment" data={overview.sentiments} description="Estimated sentiment for tagged calls." />
                 <Breakdown title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
                 <Breakdown title="AI-estimated satisfaction" data={overview.satisfaction} description="Not actual CSAT. Older tags are shown as not analyzed." />
