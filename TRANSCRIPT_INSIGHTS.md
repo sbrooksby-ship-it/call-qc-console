@@ -126,6 +126,14 @@ the admin secret, subject to the same visible-score check described above.
 Agent links open the dashboard for the selected date range; the dashboard
 shows both call types.
 
+For agent coaching questions without a call ID, the AI assistant can summarize
+the agent's visible scorecards for the current UTC month, or a requested date
+range. It uses the dashboard's call eligibility and deduplication rules and
+reports criterion averages and their sample sizes. Ambiguous agent names
+require clarification; score averages indicate coaching opportunities, not
+proof of a specific behavior. Transcript search results are limited samples
+and cannot establish the most common cancellation reasons.
+
 The Top call topics card combines account, subscription, and membership
 cancellation labels (including "cancelation") into an
 **Account & subscription cancellation** group. Where present, its dropdown
