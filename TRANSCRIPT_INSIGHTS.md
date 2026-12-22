@@ -91,8 +91,10 @@ WHERE t.transcript_text IS NOT NULL AND btrim(t.transcript_text) <> '';
 
 The AI Insights tab is protected by the existing compile/admin secret, checked
 on the server before any data is returned. Anyone with that secret can also use
-the app's other administrative operations. Configure Cloudflare rate limits
-for `/api/ai-insights`, protect the secret, and prefer individual
+the app's other administrative operations. Drill-down exposes full transcript
+text to anyone with that secret, which can include sensitive customer data.
+Configure Cloudflare rate limits for `/api/ai-insights` and
+`/api/ai-insights/transcripts`, protect the secret, and prefer individual
 authentication for larger deployments. The page uses transcript call dates,
 which may be missing; date filters exclude undated calls. Ingested Drive
 transcripts may have unknown agent names, so agent breakdowns are not shown.
@@ -124,6 +126,21 @@ with multiple recognized reasons count in each matching group; reason
 percentages use the number of calls with a recorded reason, so percentages can
 sum to more than 100%. Unrecognized labels remain separate and saved tags are
 not modified.
+
+Category labels open a paginated list of matching tagged calls, and topic
+subcategories can be opened separately. Select a call to view its full
+transcript. The list uses the date range last applied to AI Insights, not
+unapplied edits in the date fields. Grouped labels use the same source-label
+membership as the dashboard; unknown and not-analyzed values remain distinct.
+The list and transcript text are loaded on demand, are not cached, and are
+restricted to the same server-verified admin secret as the dashboard.
+Counts can change if tags or transcripts change after loading the overview.
+
+Before deploying drill-down, back up and apply
+`supabase/migrations/20261222220000_insight_transcript_drilldown.sql`. The
+function is executable only by `service_role`; it does not change stored
+transcripts or tags. Reconcile manually applied migrations with Supabase
+migration history before using the migration CLI.
 
 Before deploying the grouped reasons UI, back up and apply
 `supabase/migrations/20261222210000_grouped_insight_reasons.sql`. It returns

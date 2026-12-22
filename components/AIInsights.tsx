@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { groupInsightReasons, groupInsightTopics, type TopicGroup } from "@/lib/insight-topics";
+import InsightTranscripts, { type InsightMetric, type InsightSelection } from "./InsightTranscripts";
 
 type Count = { label: string; count: number };
 type Overview = {
@@ -88,9 +89,12 @@ function SearchBox({ value, onChange, label: accessibleLabel }: {
   );
 }
 
-function MetricCard({ title, data, description, denominator, filter, searchLabel, segmented = false, controls, reasonBadges = false }: {
+type SelectInsight = (selection: InsightSelection) => void;
+
+function MetricCard({ title, data, description, denominator, filter, searchLabel, segmented = false, controls, reasonBadges = false, metric, onSelect }: {
   title: string; data: (Count | TopicGroup)[]; description: string; denominator?: number;
   filter?: (item: Count | TopicGroup) => boolean; searchLabel?: string; segmented?: boolean; controls?: ReactNode; reasonBadges?: boolean;
+  metric: InsightMetric; onSelect: SelectInsight;
 }) {
   const [query, setQuery] = useState("");
   const total = denominator ?? data.reduce((sum, item) => sum + item.count, 0);
@@ -119,8 +123,9 @@ function MetricCard({ title, data, description, denominator, filter, searchLabel
         : shown.length === 0 ? <p className="mt-5 text-sm text-slate-500">No matching results.</p> : (
           <ul className="mt-5 space-y-4">
             {shown.map((item) => (
-              <li key={item.label}>
+              <li key={"key" in item ? item.key : item.label}>
                 {"variants" in item && item.variants.length > 0 ? (
+                  <>
                   <details>
                     <summary className="cursor-pointer rounded text-sm text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
                       <span className="ml-1 inline-flex w-[calc(100%-1.5rem)] items-center justify-between gap-3 align-top">
@@ -131,15 +136,20 @@ function MetricCard({ title, data, description, denominator, filter, searchLabel
                     <ul aria-label={`${item.label} additional details`} className="mt-3 space-y-2 border-l-2 border-emerald-100 pl-4">
                       {item.variants.map((variant) => (
                         <li key={variant.label} className="flex justify-between gap-3 text-xs text-slate-600">
-                          <span>{label(variant.label)}</span>
+                          <button type="button" className="text-left text-emerald-700 hover:underline"
+                            onClick={() => onSelect({ metric, category: item.key, detail: variant.label, title: `${item.label} · ${variant.label}` })}>{label(variant.label)}</button>
                           <span className="shrink-0 tabular-nums">{variant.count.toLocaleString()} · {percent(variant.count, item.count)}%</span>
                         </li>
                       ))}
                     </ul>
                   </details>
+                  <button type="button" aria-label={`View all calls in ${item.label}`} onClick={() => onSelect({ metric, category: item.key, title: item.label })}
+                    className="mt-2 text-xs font-semibold text-emerald-700 hover:underline">View all calls in this category</button>
+                  </>
                 ) : (
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="capitalize text-slate-700">{label(item.label)}</span>
+                    <button type="button" className="text-left capitalize text-emerald-700 hover:underline"
+                      onClick={() => onSelect({ metric, category: "key" in item ? item.key : item.label, title: `${title} · ${label(item.label)}` })}>{label(item.label)}</button>
                     <span className="shrink-0 text-xs font-medium text-slate-600 tabular-nums">{item.count.toLocaleString()} · {percent(item.count, total)}%</span>
                   </div>
                 )}
@@ -172,7 +182,7 @@ function donutFill(value: string) {
   }
 }
 
-function SentimentCard({ data }: { data: Count[] }) {
+function SentimentCard({ data, onSelect }: { data: Count[]; onSelect: SelectInsight }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
   return (
     <section className={card}>
@@ -197,7 +207,8 @@ function SentimentCard({ data }: { data: Count[] }) {
           <ul aria-label="Sentiment breakdown" className="min-w-44 flex-1 space-y-3">
             {data.map((item) => (
               <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 capitalize text-slate-700"><span className={`h-2 w-2 rounded-full ${color(item.label)}`} />{label(item.label)}</span>
+                <button type="button" onClick={() => onSelect({ metric: "sentiments", category: item.label, title: `AI sentiment · ${label(item.label)}` })}
+                  className="flex items-center gap-2 text-left capitalize text-emerald-700 hover:underline"><span className={`h-2 w-2 rounded-full ${color(item.label)}`} />{label(item.label)}</button>
                 <span className="shrink-0 text-xs font-medium text-slate-600 tabular-nums">{item.count.toLocaleString()} · {percent(item.count, total)}%</span>
               </li>
             ))}
@@ -208,7 +219,7 @@ function SentimentCard({ data }: { data: Count[] }) {
   );
 }
 
-function SegmentedCard({ title, description, data }: { title: string; description: string; data: Count[] }) {
+function SegmentedCard({ title, description, data, metric, onSelect }: { title: string; description: string; data: Count[]; metric: InsightMetric; onSelect: SelectInsight }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
   return (
     <section className={card}>
@@ -225,7 +236,8 @@ function SegmentedCard({ title, description, data }: { title: string; descriptio
             {data.map((item) => (
               <li key={item.label} className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${color(item.label)}`} />
-                <span className="capitalize text-slate-600">{label(item.label)}</span>
+                <button type="button" onClick={() => onSelect({ metric, category: item.label, title: `${title} · ${label(item.label)}` })}
+                  className="text-left capitalize text-emerald-700 hover:underline">{label(item.label)}</button>
                 <span className="font-semibold text-slate-800 tabular-nums">{item.count.toLocaleString()} · {percent(item.count, total)}%</span>
               </li>
             ))}
@@ -236,7 +248,7 @@ function SegmentedCard({ title, description, data }: { title: string; descriptio
   );
 }
 
-function RequestCard({ title, data, icon: Icon }: { title: string; data: Count[]; icon: Icon }) {
+function RequestCard({ title, data, icon: Icon, metric, onSelect }: { title: string; data: Count[]; icon: Icon; metric: InsightMetric; onSelect: SelectInsight }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
   const requested = data.find((item) => item.label === "yes")?.count ?? 0;
   return (
@@ -254,7 +266,7 @@ function RequestCard({ title, data, icon: Icon }: { title: string; data: Count[]
             {requested.toLocaleString()} <span className="text-sm font-medium text-slate-500">· {percent(requested, total)}% requested</span>
           </p>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
-            {data.map((item) => <li key={item.label} className="tabular-nums"><span className="capitalize">{label(item.label)}</span>: {item.count.toLocaleString()} · {percent(item.count, total)}%</li>)}
+            {data.map((item) => <li key={item.label} className="tabular-nums"><button type="button" onClick={() => onSelect({ metric, category: item.label, title: `${title} · ${label(item.label)}` })} className="capitalize text-emerald-700 hover:underline">{label(item.label)}</button>: {item.count.toLocaleString()} · {percent(item.count, total)}%</li>)}
           </ul>
         </>
       )}
@@ -285,10 +297,10 @@ function themesForReason(value: string) {
   return detailThemes.filter((theme) => reasonThemes[theme].test(value));
 }
 
-function DissatisfactionList({ reasons, denominator }: { reasons: TopicGroup[]; denominator: number }) {
+function DissatisfactionList({ reasons, denominator, onSelect }: { reasons: TopicGroup[]; denominator: number; onSelect: SelectInsight }) {
   const [theme, setTheme] = useState<ReasonTheme>("All");
   return (
-      <MetricCard title="Reasons for dissatisfaction" data={reasons} denominator={denominator}
+      <MetricCard title="Reasons for dissatisfaction" data={reasons} denominator={denominator} metric="reasons" onSelect={onSelect}
         description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups."
         searchLabel="Search displayed reasons"
         filter={(item) => !reasonThemes[theme] || reasonThemes[theme].test(item.label)} reasonBadges
@@ -310,6 +322,8 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
   const [appliedRange, setAppliedRange] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [appliedDates, setAppliedDates] = useState({ start: "", end: "" });
+  const [selection, setSelection] = useState<InsightSelection | null>(null);
 
   async function load(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -327,6 +341,7 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
       const result = await response.json() as Overview & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not load AI Insights.");
       setOverview(result);
+      setAppliedDates({ start: startDate, end: endDate });
       setAppliedRange(startDate || endDate ? `${startDate || "Earliest"} to ${endDate || "latest"}` : "All dates");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load AI Insights.");
@@ -419,11 +434,11 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">Conversation signals</p>
               <h2 className="mb-4 mt-1 font-display text-xl font-semibold text-forest">Topics & sentiment</h2>
               <div className="grid items-start gap-4 lg:grid-cols-2">
-                <MetricCard title="Top call topics" data={topics} searchLabel="Search displayed topics"
+                <MetricCard title="Top call topics" data={topics} searchLabel="Search displayed topics" metric="topics" onSelect={setSelection}
                   description="Top 15 suggested topic groups; percentages are of displayed groups. Subcategory percentages are of their parent group." />
                 <div className="grid gap-4">
-                  <SentimentCard data={overview.sentiments} />
-                  <MetricCard title="AI-estimated satisfaction" data={overview.satisfaction} segmented description="Not actual CSAT. Older tags are shown as not analyzed." />
+                  <SentimentCard data={overview.sentiments} onSelect={setSelection} />
+                  <MetricCard title="AI-estimated satisfaction" data={overview.satisfaction} segmented metric="satisfaction" onSelect={setSelection} description="Not actual CSAT. Older tags are shown as not analyzed." />
                 </div>
               </div>
             </section>
@@ -431,13 +446,13 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">Outcomes & intent</p>
               <h2 className="mb-4 mt-1 font-display text-xl font-semibold text-forest">Resolution & risk</h2>
               <div className="grid items-start gap-4 lg:grid-cols-2">
-                <SegmentedCard title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
-                <SegmentedCard title="Expressed cancellation intent" data={overview.cancellation} description="Explicit statements only; this is not a churn prediction." />
+                <SegmentedCard title="Issue status" data={overview.outcomes} metric="outcomes" onSelect={setSelection} description="Suggested resolution status; unknown is not resolved." />
+                <SegmentedCard title="Expressed cancellation intent" data={overview.cancellation} metric="cancellation" onSelect={setSelection} description="Explicit statements only; this is not a churn prediction." />
                 <div className="grid gap-3 sm:grid-cols-2 lg:col-span-2">
-                  <RequestCard title="Follow-up requested" data={overview.followups} icon={MessageSquare} />
-                  <RequestCard title="Escalation requested" data={overview.escalations} icon={ShieldAlert} />
+                  <RequestCard title="Follow-up requested" data={overview.followups} icon={MessageSquare} metric="followups" onSelect={setSelection} />
+                  <RequestCard title="Escalation requested" data={overview.escalations} icon={ShieldAlert} metric="escalations" onSelect={setSelection} />
                 </div>
-                <div className="lg:col-span-2"><DissatisfactionList reasons={reasons} denominator={overview.reason_count} /></div>
+                <div className="lg:col-span-2"><DissatisfactionList reasons={reasons} denominator={overview.reason_count} onSelect={setSelection} /></div>
               </div>
             </section>
             <section id="trends" className="mt-9 scroll-mt-32">
@@ -462,6 +477,8 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
           </>
         )}
       </div>
+      {selection && <InsightTranscripts key={`${selection.metric}:${selection.category}:${selection.detail ?? ""}`} selection={selection} secret={secret}
+        startDate={appliedDates.start} endDate={appliedDates.end} onClose={() => setSelection(null)} />}
     </main>
   );
 }

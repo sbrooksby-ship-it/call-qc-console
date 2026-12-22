@@ -13,7 +13,7 @@ function compile(relativePath, overrides = {}) {
   loaded.filename = filename;
   loaded.paths = Module._nodeModulePaths(path.dirname(filename));
   const originalRequire = loaded.require.bind(loaded);
-  loaded.require = (name) => overrides[name] ?? originalRequire(name);
+  loaded.require = (name) => overrides[name] ?? (name === "./InsightTranscripts" ? { default: () => null } : originalRequire(name));
   loaded._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText, filename);
@@ -61,8 +61,8 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   assert.doesNotMatch(details[0], /Cancel Order/);
   assert.match(details[1], /Account &amp; subscription reactivation[\s\S]*10 · 5\.8%/);
   assert.match(details[1], /Order placement[\s\S]*?3 · 30\.0%/);
-  assert.match(html, /Account &amp; subscription pause or hold<\/span><span[^>]*>4 · 2\.3%/);
-  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>7 · 4\.1%/);
+  assert.match(html, /Account &amp; subscription pause or hold<\/button><span[^>]*>4 · 2\.3%/);
+  assert.match(html, /Order cancellation \(individual order\)<\/button><span[^>]*>7 · 4\.1%/);
   assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
   assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
   assert.match(html, /A call may appear in multiple groups/);
@@ -82,17 +82,17 @@ test("filters topics and reasons without changing their percentage denominators"
   const { default: AIInsights } = compile("components/AIInsights.tsx", {
     react: { ...React, useState: (initial) => {
       const index = stateIndex++;
-      return [index === 2 ? overview : index === 6 ? "order" : initial === "All" ? "Pricing" : initial, () => {}];
+      return [index === 2 ? overview : index === 8 ? "order" : initial === "All" ? "Pricing" : initial, () => {}];
     } },
     "@/lib/insight-topics": compile("lib/insight-topics.ts"),
   });
   const html = renderToStaticMarkup(React.createElement(AIInsights, {
     secret: "", setSecret: () => {}, onBack: () => {},
   }));
-  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>4 · 40\.0%/);
-  assert.doesNotMatch(html, /Account &amp; subscription cancellation<\/span>/);
-  assert.match(html, /Cost or affordability<\/span><span[^>]*>2 · 40\.0%/);
-  assert.doesNotMatch(html, /Too much product<\/span>/);
+  assert.match(html, /Order cancellation \(individual order\)<\/button><span[^>]*>4 · 40\.0%/);
+  assert.doesNotMatch(html, /Account &amp; subscription cancellation<\/button>/);
+  assert.match(html, /Cost or affordability<\/button><span[^>]*>2 · 40\.0%/);
+  assert.doesNotMatch(html, /Too much product<\/button>/);
   assert.match(html, /AI-estimated resolution[\s\S]*70\.0%[\s\S]*7 of 10 tagged calls marked resolved/);
 });
 
@@ -122,8 +122,8 @@ test("shows sentiment, status and request counts including unknown and not-analy
   assert.doesNotMatch(status, /h-1\.5/);
   assert.match(section("Expressed cancellation intent"), /Not analyzed for this field[\s\S]*13 · 65\.0%/);
   assert.match(section("Follow-up requested"), /2 <span[^>]*>· 10\.0% requested/);
-  assert.match(section("Follow-up requested"), /unknown<\/span>: 3 · 15\.0%/);
+  assert.match(section("Follow-up requested"), /unknown<\/button>: 3 · 15\.0%/);
   assert.match(section("Escalation requested"), /0 <span[^>]*>· 0\.0% requested/);
-  assert.match(section("Escalation requested"), /Not analyzed for this field<\/span>: 10 · 50\.0%/);
+  assert.match(section("Escalation requested"), /Not analyzed for this field<\/button>: 10 · 50\.0%/);
   assert.match(section("Reasons for dissatisfaction"), /Too much product[\s\S]*Surplus/);
 });
