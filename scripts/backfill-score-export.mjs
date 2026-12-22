@@ -6,6 +6,11 @@ const WRITE_BATCH_SIZE = 200;
 const MAX_FILE_BYTES = 50_000_000;
 const fields = ["date_range", "agent_name", "call_id", "category", "criteria", "call_date", "call_type", "score"];
 
+export function isDecember22Call(record) {
+  const date = record.call_date?.trim() || "";
+  return date === "2026-12-22" || /^12[/-]22(?:[/-](?:26|2026))?$/.test(date);
+}
+
 export function validateExport(exported) {
   if (!exported || exported.version !== 1 || exported.source !== "sbExportScoreBackfill" ||
       typeof exported.created_at !== "string" || !Array.isArray(exported.records)) {
@@ -28,7 +33,14 @@ export function validateExport(exported) {
 
 export async function backfill(records, database, mode) {
   if (!["preview", "apply"].includes(mode)) throw new Error("Invalid backfill mode.");
-  const counts = { scanned: records.length, eligible: 0, submitted: 0, inserted: 0 };
+  const allRecords = records;
+  records = allRecords.filter(isDecember22Call);
+  const missingCalls = new Set();
+  const counts = {
+    scanned: records.length, excluded: allRecords.length - records.length,
+    withoutCallDate: allRecords.filter(record => !record.call_date?.trim()).length,
+    eligible: 0, missingCalls: 0, submitted: 0, inserted: 0,
+  };
   for (let offset = 0; offset < records.length; offset += LOOKUP_BATCH_SIZE) {
     const batch = records.slice(offset, offset + LOOKUP_BATCH_SIZE);
     const keys = batch.map((record, input_index) => ({
@@ -47,6 +59,7 @@ export async function backfill(records, database, mode) {
       return { ...batch[item.input_index], dashboard_hidden: item.hidden };
     });
     counts.eligible += pending.length;
+    for (const record of pending) missingCalls.add(record.call_id.trim().toLowerCase());
     if (mode === "apply") {
       for (let i = 0; i < pending.length; i += WRITE_BATCH_SIZE) {
         const part = pending.slice(i, i + WRITE_BATCH_SIZE);
@@ -60,6 +73,7 @@ export async function backfill(records, database, mode) {
       }
     }
   }
+  counts.missingCalls = missingCalls.size;
   return counts;
 }
 
@@ -117,7 +131,8 @@ export async function main(env = process.env) {
   }
   const records = validateExport(exported);
   const counts = await backfill(records, databaseClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), SCORE_BACKFILL_MODE);
-  console.log(`Mode: ${SCORE_BACKFILL_MODE}; scanned: ${counts.scanned}; missing and eligible: ${counts.eligible}; submitted: ${counts.submitted}; inserted: ${counts.inserted}.`);
+  console.log(`Date scope: December 22, 2026; selected score rows: ${counts.scanned}; excluded score rows: ${counts.excluded}, including ${counts.withoutCallDate} without a call date.`);
+  console.log(`Mode: ${SCORE_BACKFILL_MODE}; selected score rows: ${counts.scanned}; missing and eligible score rows: ${counts.eligible}; distinct call IDs with missing scores: ${counts.missingCalls}; submitted: ${counts.submitted}; inserted: ${counts.inserted}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,7 +1,11 @@
 # One-time spreadsheet score backfill
 
 This manually triggered workflow backfills missing score rows without calling
-Apps Script's URL Fetch service. Preview is the default and does not write.
+Apps Script's URL Fetch service. It is restricted to December 22, 2026.
+Only explicit `call_date` values matching that date are included; yearless
+12/22 is interpreted as 2026, matching the dashboard. Rows with missing,
+invalid or other dates are excluded, even when their weekly `date_range`
+includes December 22. Preview is the default and does not write.
 It relies on the existing `sb_find_missing_score_rows` Supabase function.
 The existing score-row unique constraint and insert triggers remain in use.
 
@@ -20,9 +24,10 @@ The existing score-row unique constraint and insert triggers remain in use.
    its link) to repository Actions secrets as `SCORE_BACKFILL_FILE_ID`.
    The workflow also needs the existing `GOOGLE_SERVICE_ACCOUNT_JSON`,
    `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` secrets.
-4. Run **Backfill spreadsheet scores** with `preview`. Review aggregate counts
-   in the log; they count score rows, not calls. The comparison skips existing
-   and deleted scores and preserves hidden status for new scores.
+4. Run **Backfill spreadsheet scores** with `preview`. Review both score-row
+   and distinct-call-ID counts in the log. The comparison skips existing and
+   deleted scores and preserves hidden status for new scores. A distinct call
+   with one missing category is counted once even if it is already displayed.
 5. After reviewing the preview, run the workflow with `apply`. It returns
    actual inserted-row counts as well as submitted counts; database triggers
    and conflicts can cause these to differ. Failures may leave partial writes:

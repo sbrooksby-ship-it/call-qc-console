@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { backfill, validateExport } from "./backfill-score-export.mjs";
+import { backfill, isDecember22Call, validateExport } from "./backfill-score-export.mjs";
 
 function row(n) {
   return {
@@ -50,7 +50,7 @@ test("preview looks up all batches without writes", async () => {
   };
   const counts = await backfill(Array.from({ length: 501 }, (_, i) => row(i)), database, "preview");
   assert.equal(lookups, 2);
-  assert.deepEqual(counts, { scanned: 501, eligible: 2, submitted: 0, inserted: 0 });
+  assert.deepEqual(counts, { scanned: 501, excluded: 0, withoutCallDate: 0, eligible: 2, missingCalls: 2, submitted: 0, inserted: 0 });
 });
 
 test("apply sends only missing rows, retains hidden state and reports actual insertions", async () => {
@@ -61,7 +61,36 @@ test("apply sends only missing rows, retains hidden state and reports actual ins
   };
   const counts = await backfill([row(0), row(1), row(2)], database, "apply");
   assert.deepEqual(writes[0].map(r => [r.call_id, r.dashboard_hidden]), [["1000001", true], ["1000002", false]]);
-  assert.deepEqual(counts, { scanned: 3, eligible: 2, submitted: 2, inserted: 1 });
+  assert.deepEqual(counts, { scanned: 3, excluded: 0, withoutCallDate: 0, eligible: 2, missingCalls: 2, submitted: 2, inserted: 1 });
+});
+
+test("date scope excludes missing, other, and unsupported dates even when the week matches", async () => {
+  for (const date of ["12/22", "12-22-26", "12/22/2026", "2026-12-22"]) {
+    assert.equal(isDecember22Call({ call_date: date }), true);
+  }
+  for (const date of [null, "", "12/21", "12/22/25", "12/22-12/25", "bad"]) {
+    assert.equal(isDecember22Call({ call_date: date, date_range: "12/22-12/25" }), false);
+  }
+  const lookedUp = [];
+  const inserted = [];
+  const database = {
+    async lookup(keys) {
+      lookedUp.push(...keys);
+      return keys.map(k => ({ input_index: k.input_index, hidden: false }));
+    },
+    async insert(rows) {
+      inserted.push(...rows);
+      return rows.map((_, id) => ({ id }));
+    },
+  };
+  const counts = await backfill([
+    row(0), { ...row(1), call_date: null }, { ...row(2), call_date: "12/23" },
+    { ...row(3), call_date: "12/22/2026" },
+  ], database, "apply");
+  assert.deepEqual(lookedUp.map(k => k.call_id), ["1000000", "1000003"]);
+  assert.deepEqual(inserted.map(r => r.call_id), ["1000000", "1000003"]);
+  assert.equal(counts.excluded, 2);
+  assert.equal(counts.withoutCallDate, 1);
 });
 
 test("writes in batches and stops on invalid or failed lookup", async () => {
