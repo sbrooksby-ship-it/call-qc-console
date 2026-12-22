@@ -110,11 +110,14 @@ Order cancellations and account or subscription pauses and holds remain separate
 from account cancellations. Requested order or shipment delays and orders
 placed on hold are grouped with account and subscription pauses. Restarts,
 reactivations, and reinstatements share a reactivation group; accompanying
-order placement appears as a subcategory. Percentages use the top 15 displayed
-groups, and subcategory percentages use their parent group's count.
+order placement appears as a subcategory. Separate order placement and missing
+delivery topics are grouped, with one-time orders and replacements respectively
+shown as subcategories. Percentages use the top 15 displayed groups, and
+subcategory percentages use their parent group's count.
 
 Obvious duplicate topic labels and common dissatisfaction reasons are combined
-for display. Reason groups do not list individual wording variations.
+for display, including medical advice in health or medical reasons. Reason
+groups do not list individual wording variations.
 Reason grouping is rule-based and suggestions must still be reviewed. Calls
 with multiple recognized reasons count in each matching group; reason
 percentages use the number of calls with a recorded reason, so percentages can
