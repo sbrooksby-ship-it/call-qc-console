@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { ANALYSIS_MODEL, PROMPT_VERSION } from "../lib/transcript-insights.mjs";
+import { ANALYSIS_MODEL, PROMPT_VERSION, insightExtra } from "../lib/transcript-insights.mjs";
 import { analyzeTranscript } from "../lib/transcript-processing.mjs";
 import { makeDatabase } from "./sync-drive-transcripts.mjs";
 
@@ -35,7 +35,7 @@ export async function tagPending(database, apiKey) {
       }
     }
     try {
-      await database.rpc("save_transcript_insight", {
+      await database.rpc("save_transcript_insight_v2", {
         p_transcript_id: item.transcript_id,
         p_source_hash: item.source_hash,
         p_prompt_version: PROMPT_VERSION,
@@ -46,6 +46,7 @@ export async function tagPending(database, apiKey) {
         p_product: insight.product,
         p_escalation_reason: insight.escalation_reason,
         p_summary: insight.summary,
+        p_extra: insightExtra(insight),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unexpected save error.";

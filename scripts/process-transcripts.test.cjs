@@ -47,12 +47,15 @@ test("admin backfill processes one transcript, reports completion, and rejects u
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
         intent: "billing", sentiment: "neutral", resolution_status: "unknown",
         product: null, escalation_reason: null, summary: ["one", "two", "three"],
+        satisfaction: "unknown", cancellation_intent: "not_expressed", dissatisfaction_reason: null,
+        competitors: [], follow_up_requested: "unknown", escalation_requested: "no",
       }) }] } }] });
     }
-    if (url.pathname.endsWith("/rpc/save_transcript_insight")) {
+    if (url.pathname.endsWith("/rpc/save_transcript_insight_v2")) {
       const body = JSON.parse(init.body);
       assert.equal(body.p_source_hash, "original-hash");
       assert.equal(body.p_transcript_id, 7);
+      assert.equal(body.p_extra.satisfaction, "unknown");
       saved++;
       return Response.json(null);
     }

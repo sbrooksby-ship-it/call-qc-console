@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { ANALYSIS_MODEL, PROMPT_VERSION } from "../lib/transcript-insights.mjs";
+import { ANALYSIS_MODEL, PROMPT_VERSION, insightExtra } from "../lib/transcript-insights.mjs";
 import { analyzeTranscript } from "../lib/transcript-processing.mjs";
 
 const { NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY } = process.env;
@@ -40,7 +40,7 @@ while (processed < limit) {
     } catch (error) {
       throw new Error(`Analysis failed for transcript ${transcript.id}: ${error.message}`);
     }
-    const { error: saveError } = await supabase.rpc("save_transcript_insight", {
+    const { error: saveError } = await supabase.rpc("save_transcript_insight_v2", {
       p_transcript_id: transcript.id,
       p_source_hash: createHash("md5").update(text, "utf8").digest("hex"),
       p_prompt_version: PROMPT_VERSION,
@@ -51,6 +51,7 @@ while (processed < limit) {
       p_product: insight.product,
       p_escalation_reason: insight.escalation_reason,
       p_summary: insight.summary,
+      p_extra: insightExtra(insight),
     });
     if (saveError) throw new Error(`Could not save transcript ${transcript.id}: ${saveError.message}`);
     processed += 1;

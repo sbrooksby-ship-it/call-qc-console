@@ -5,6 +5,7 @@ import { Activity, ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BadgeCheck,
 import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
 import TranscriptBackfill from "@/components/TranscriptBackfill";
+import AIInsights from "@/components/AIInsights";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
@@ -480,6 +481,7 @@ export default function DashboardPage() {
   const [callSort, setCallSort] = useState<CallSort>({ column: "date", direction: "desc" });
   const [meterSort, setMeterSort] = useState<{ column: string; direction: "asc" | "desc" }>({ column: "label", direction: "asc" });
   const [compileSecret, setCompileSecret] = useState("");
+  const [showInsights, setShowInsights] = useState(false);
   const [removingCallKey, setRemovingCallKey] = useState<string | null>(null);
   const [removeCallError, setRemoveCallError] = useState("");
   const [removeCallMessage, setRemoveCallMessage] = useState("");
@@ -1054,8 +1056,14 @@ export default function DashboardPage() {
     }
   }
 
+  if (showInsights) return <AIInsights secret={compileSecret} setSecret={setCompileSecret} onBack={() => setShowInsights(false)} />;
+
   return (
     <main className="min-h-screen bg-[#f4f7fa] pb-12">
+      <button type="button" onClick={() => setShowInsights(true)}
+        className="fixed bottom-4 left-4 z-[55] rounded-xl border border-emerald-700 bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-800">
+        AI Insights
+      </button>
       <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#0d211b]/95 text-white shadow-sm backdrop-blur-xl">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_80%_0%,rgba(117,181,69,0.14),transparent_42%)]" aria-hidden="true" />
         <div className="relative mx-auto flex min-h-10 max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-1.5 sm:px-8 lg:px-10">

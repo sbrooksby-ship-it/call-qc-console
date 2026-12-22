@@ -19,14 +19,17 @@ test("analyzes missing transcripts in a bounded batch and skips existing analyse
         assert.equal(request.contents[0].parts[0].text, "synthetic call");
         return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
           intent: "billing", sentiment: "negative", resolution_status: "unknown",
-          product: null, escalation_reason: null, summary: ["one", "two", "three"]
+          product: null, escalation_reason: null, summary: ["one", "two", "three"],
+          satisfaction: "unknown", cancellation_intent: "not_expressed", dissatisfaction_reason: null,
+          competitors: [], follow_up_requested: "unknown", escalation_requested: "no"
         }) }] } }] });
       }
-      if (url.hostname === "database.test" && url.pathname.endsWith("/rpc/save_transcript_insight")) {
+      if (url.hostname === "database.test" && url.pathname.endsWith("/rpc/save_transcript_insight_v2")) {
         const body = JSON.parse(init.body);
         assert.equal(body.p_transcript_id, 2);
         assert.equal(body.p_source_hash.length, 32);
-        assert.equal(body.p_prompt_version, "1");
+        assert.equal(body.p_prompt_version, "2");
+        assert.equal(body.p_extra.satisfaction, "unknown");
         assert.equal(body.p_summary.length, 3);
         writes++;
         return Response.json(null);

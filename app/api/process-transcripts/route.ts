@@ -1,7 +1,7 @@
 import { getRequestContext } from "@cloudflare/next-on-pages";
 import { createClient } from "@supabase/supabase-js";
 import { secretsMatch } from "@/lib/server/secrets";
-import { ANALYSIS_MODEL, PROMPT_VERSION } from "@/lib/transcript-insights.mjs";
+import { ANALYSIS_MODEL, PROMPT_VERSION, insightExtra } from "@/lib/transcript-insights.mjs";
 import { analyzeTranscript, embedTranscript } from "@/lib/transcript-processing.mjs";
 
 export const runtime = "edge";
@@ -55,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     if (body.mode === "insights") {
       const insight = await analyzeTranscript(item.transcript_text, apiKey, request.signal);
-      const { error: saveError } = await supabase.rpc("save_transcript_insight", {
+      const { error: saveError } = await supabase.rpc("save_transcript_insight_v2", {
         p_transcript_id: item.transcript_id,
         p_source_hash: item.source_hash,
         p_prompt_version: PROMPT_VERSION,
@@ -66,6 +66,7 @@ export async function POST(request: Request): Promise<Response> {
         p_product: insight.product,
         p_escalation_reason: insight.escalation_reason,
         p_summary: insight.summary,
+        p_extra: insightExtra(insight),
       });
       if (saveError) {
         console.error("Transcript insight save failed:", saveError.code);

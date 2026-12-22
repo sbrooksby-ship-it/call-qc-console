@@ -8,6 +8,8 @@ const hash = createHash("md5").update(text).digest("hex");
 const insight = {
   intent: "billing", sentiment: "negative", resolution_status: "unknown",
   product: null, escalation_reason: null, summary: ["one", "two", "three"],
+  satisfaction: "unknown", cancellation_intent: "not_expressed", dissatisfaction_reason: null,
+  competitors: [], follow_up_requested: "unknown", escalation_requested: "no",
 };
 
 function installGeminiMock(t) {
@@ -33,7 +35,7 @@ test("tags missing transcripts, saves verified source hash and reports completio
         assert.deepEqual(payload, { p_mode: "insights" });
         return queueCalls++ ? [] : [{ transcript_id: 7, transcript_text: text, source_hash: hash }];
       }
-      assert.equal(name, "save_transcript_insight");
+      assert.equal(name, "save_transcript_insight_v2");
       saved = payload;
       return null;
     },
@@ -43,6 +45,7 @@ test("tags missing transcripts, saves verified source hash and reports completio
   assert.equal(saved.p_transcript_id, 7);
   assert.equal(saved.p_source_hash, hash);
   assert.equal(saved.p_intent, "billing");
+  assert.equal(saved.p_extra.cancellation_intent, "not_expressed");
   assert.deepEqual(saved.p_summary, ["one", "two", "three"]);
 });
 
@@ -52,7 +55,7 @@ test("stops at 100 and reports remaining work without analyzing the next transcr
   const database = {
     async rpc(name) {
       if (name === "next_transcript_backfill") return [{ transcript_id: saved + 1, transcript_text: text, source_hash: hash }];
-      assert.equal(name, "save_transcript_insight");
+      assert.equal(name, "save_transcript_insight_v2");
       saved += 1;
     },
   };

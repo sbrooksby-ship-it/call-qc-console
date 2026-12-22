@@ -4,13 +4,18 @@ This is the first step toward structured call analytics. It does not expose
 insights on the public dashboard or change AI chat. Existing wiki vector search
 and graph links remain unchanged.
 
-Each analysis stores a proposed intent and product, controlled sentiment and
-resolution values, escalation reason, and three summary bullets. Results are
+Each new analysis stores a proposed intent and product, controlled sentiment and
+resolution values, escalation reason, three summary bullets, AI-estimated
+satisfaction, expressed cancellation intent, dissatisfaction reason,
+competitor mentions, and follow-up and escalation requests. Results are
 AI-generated **suggestions**, not verified facts. Intent and product are free
 text for taxonomy discovery; group variants and approve a taxonomy before
 relying on them for driver counts. Unknown sentiment or resolution stays
 unknown, not positive or resolved. Review sample outputs for accuracy and
 privacy before exposing summaries or agent-specific coaching on a public site.
+Estimated satisfaction is not survey CSAT, and expressed cancellation intent is
+not a churn prediction. Older tags are not reprocessed and do not have the new
+fields; the dashboard labels them as not analyzed for those fields.
 
 ## Setup
 
@@ -20,13 +25,19 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    source-hash-checked save function. It does not alter transcript content.
    If applied in the SQL editor, reconcile the migration history before using
    the Supabase CLI; do not apply it twice.
-2. To use the dashboard buttons, also apply
+2. Before deploying the new tagging code, back up and apply
+   `supabase/migrations/20261222160000_ai_insights_dashboard.sql`. It adds
+   nullable fields, a versioned save function and a service-role-only aggregate
+   function without rewriting existing tags. Applying it before deploying is
+   safe for the existing tagging job. Reconcile manually applied migrations
+   with Supabase migration history before using the migration CLI.
+3. To use the dashboard buttons, also apply
    `supabase/migrations/20261218210000_transcript_backfill_queue.sql`, then
    deploy the web version with `COMPILE_WIKI_SECRET`, `GEMINI_API_KEY`,
    `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` configured
    server-side. Store keys and the compile secret as Cloudflare secrets.
    The queue function is executable only by `service_role`.
-3. The **Sync Drive transcripts** GitHub Actions workflow tags up to 100
+4. The **Sync Drive transcripts** GitHub Actions workflow tags up to 100
    pending transcripts after a successful daily sync. It uses the configured
    GitHub Actions secrets and resumes the backlog on later runs. See
    `DRIVE_TRANSCRIPT_SYNC.md` for scheduling, cost and setup details. Do not
@@ -54,7 +65,7 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    transcripts and can be rerun after an error; it stops rather than silently
    accepting invalid model output. Changes to transcript text remove its stale
    analysis, and deletions cascade. The CLI itself does not schedule a job.
-4. Review suggested tags and privacy before classifying them as reviewed. Rows
+5. Review suggested tags and privacy before classifying them as reviewed. Rows
    record model, prompt version, and source hash. Existing reviewed results
    are not overwritten by rerunning the job.
 
@@ -68,6 +79,18 @@ FROM public.call_transcripts t
 LEFT JOIN public.call_transcript_insights i ON i.transcript_id = t.id
 WHERE t.transcript_text IS NOT NULL AND btrim(t.transcript_text) <> '';
 ```
+
+The AI Insights tab is protected by the existing compile/admin secret, checked
+on the server before any data is returned. Anyone with that secret can also use
+the app's other administrative operations. Configure Cloudflare rate limits
+for `/api/ai-insights`, protect the secret, and prefer individual
+authentication for larger deployments. The page uses transcript call dates,
+which may be missing; date filters exclude undated calls. Ingested Drive
+transcripts may have unknown agent names, so agent breakdowns are not shown.
+Dates and counts are scoped to eligible nonempty transcripts; older tags
+without expanded fields are included in coverage but shown as not analyzed in
+those field breakdowns. No hold time, queue time, actual CSAT, or churn
+prediction is calculated.
 
 Later phases need a reviewed tag taxonomy, hybrid search with filters, SQL
 aggregates that state coverage and distinguish suggestions from verified tags,
