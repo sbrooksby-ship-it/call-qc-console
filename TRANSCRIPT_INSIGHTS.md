@@ -1,8 +1,8 @@
 # Transcript insight foundation
 
 This is the first step toward structured call analytics. It does not expose
-insights on the public dashboard, change AI chat or schedule jobs. Existing wiki
-vector search and graph links remain unchanged.
+insights on the public dashboard or change AI chat. Existing wiki vector search
+and graph links remain unchanged.
 
 Each analysis stores a proposed intent and product, controlled sentiment and
 resolution values, escalation reason, and three summary bullets. Results are
@@ -26,7 +26,13 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` configured
    server-side. Store keys and the compile secret as Cloudflare secrets.
    The queue function is executable only by `service_role`.
-3. Enter the compile secret in the dashboard and choose **Tag transcripts**.
+3. The **Sync Drive transcripts** GitHub Actions workflow tags up to 100
+   pending transcripts after a successful daily sync. It uses the configured
+   GitHub Actions secrets and resumes the backlog on later runs. See
+   `DRIVE_TRANSCRIPT_SYNC.md` for scheduling, cost and setup details. Do not
+   run other tagging jobs concurrently.
+
+   Alternatively, enter the compile secret in the dashboard and choose **Tag transcripts**.
    Each confirmed batch processes up to 25 calls, one request at a time; the
    page must remain open. Pause waits for the current call to finish. Run more
    batches until complete. **Index transcripts** separately builds passage
@@ -47,8 +53,7 @@ privacy before exposing summaries or agent-specific coaching on a public site.
    transcript text is sent to Gemini. The script skips previously analyzed
    transcripts and can be rerun after an error; it stops rather than silently
    accepting invalid model output. Changes to transcript text remove its stale
-   analysis, and deletions cascade. No scheduler is installed: repeat the job
-   after new or changed transcripts are ingested.
+   analysis, and deletions cascade. The CLI itself does not schedule a job.
 4. Review suggested tags and privacy before classifying them as reviewed. Rows
    record model, prompt version, and source hash. Existing reviewed results
    are not overwritten by rerunning the job.

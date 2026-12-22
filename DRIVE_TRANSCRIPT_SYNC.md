@@ -3,7 +3,8 @@
 The `Sync Drive transcripts` GitHub Actions workflow scans two folders daily
 at 08:00 UTC and can also be started manually. It imports eligible `.txt` files
 into `call_transcripts`, then indexes all eligible transcripts that are missing
-embeddings. It does not tag transcripts. GitHub schedules can be delayed.
+embeddings. After a successful sync, a separate job tags up to 100 eligible
+transcripts missing insights. GitHub schedules can be delayed.
 
 Only files directly in the configured folders are scanned. Names must follow
 `YYYY-MM-DDTHH_MM_SS[.sss]Z_CALLID.txt`, where CALLID is numeric. The UTC date
@@ -43,12 +44,17 @@ downloaded again. Changes and new files are checked on subsequent runs.
    GitHub Actions does not inherit Cloudflare secrets. Only trusted repository
    administrators should be able to change workflows or access these secrets.
    The workflow sends approved, scrubbed transcript text to Gemini; indexing
-   may incur charges.
+   may incur charges. Tagging also sends scrubbed transcripts to Gemini and
+   incurs additional usage, up to 100 analyses per run, with possible retries.
 4. Commit the workflow to the default branch and enable Actions if needed.
    Start **Actions → Sync Drive transcripts → Run workflow** on `web-version`
    for an initial run. The job has a 350-minute limit and can be rerun safely:
-   completed files and indexed calls are skipped. A failed or timed-out run
-   must be retried; automatic runs occur once daily.
+   completed files, indexed calls, and tagged calls are skipped. A failed or
+   timed-out run must be retried; automatic runs occur once daily. The tagging
+   job has a separate 120-minute limit. It includes old transcripts in ID order,
+   not only newly imported calls, and can take many days to clear the backlog.
+   Run the workflow manually to process another batch. Do not run the dashboard
+   tagging button or another tagging script concurrently with the workflow.
 
 ## Monitoring and review
 
@@ -86,4 +92,6 @@ This deletes only the tracking record, not the transcript or Drive file.
 Use the coverage query in `TRANSCRIPT_SEARCH.md` to check indexing. A successful
 job means the two folder scans completed and the indexing queue was empty at
 that time, not that conflicts or invalid files were resolved. Keep an eye on
-failed Actions runs, Gemini quota, and review counts.
+failed Actions runs, Gemini quota, and review counts. The separate tagging job
+reports whether its queue was empty or a batch limit was reached; use the query
+in `TRANSCRIPT_INSIGHTS.md` for counts. Suggested tags require review.
