@@ -39,7 +39,7 @@ test("renders merged reasons without dropdowns and meaningful topic details with
       { label: "Accumulated Product Surplus And High Cost", count: 1 },
       { label: "Cannot Afford The Product Anymore", count: 1 },
     ],
-    reason_count: 4, competitors: [], daily: [],
+    reason_count: 4, competitors: [{ label: "Example competitor", count: 1 }], daily: [],
   };
   let stateIndex = 0;
   const { default: AIInsights } = compile("components/AIInsights.tsx", {
@@ -65,4 +65,5 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
   assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
   assert.match(html, /A call may appear in multiple groups/);
+  assert.doesNotMatch(html, /Competitor mentions|Example competitor/);
 });

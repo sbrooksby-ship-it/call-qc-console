@@ -27,9 +27,12 @@ const cancel = /\b(?:cancel|cancels|canceled|cancelled|canceling|cancelling|canc
 const account = /\b(?:accounts?|subscriptions?|memberships?)\b/;
 const reactivation = /\b(?:restart|restarting|reactivate|reactivating|reactivation|reinstate|reinstating|reinstatement)\b/;
 const orderPlacement = /\b(?:order placement|plac(?:e|ing) (?:an? |the |a new )?order)\b/;
-const delayOrder = /\b(?:delay|postpone) (?:my |the |an? |upcoming |next |subscription )*(?:orders?|shipments?|deliver(?:y|ies))\b/;
+const delayOrder = /\b(?:delay|postpone|suspend) (?:my |the |an? |upcoming |next |subscription )*(?:orders?|shipments?|deliver(?:y|ies))\b/;
 const holdOrder = /\b(?:place|put) (?:my |the |an? |upcoming |next )*orders? on hold\b|\bhold (?:my |the |an? |upcoming |next )*orders?\b/;
 const placeOrder = /\b(?:place|placing) (?:an? |the |my )?(?:one time )?(?:product )?order\b/;
+const reorder = /^(?:product )?reorder(?: products?)?$|^reorder(?:ing)? (?:the |my )?products?$/;
+const productOrder = /^product order$/;
+const addressChange = /\b(?:update|change|updating|changing)\b.*\baddress\b|\baddress (?:update|change)\b/;
 const missingOrder = /\bmissing (?:order|delivery|shipment)\b/;
 
 function cancellationDetail(words: string): string | undefined {
@@ -61,7 +64,9 @@ export function groupInsightTopics(topics: TopicCount[]): TopicGroup[] {
     } else if (missingOrder.test(words)) {
       add(groups, "missing-order", "Missing order or delivery", topic,
         /\breplace(?:ment)?\b/.test(words) ? "Replacement requested" : undefined);
-    } else if (placeOrder.test(words)) {
+    } else if (addressChange.test(words) && !/\bbilling\b/.test(words)) {
+      add(groups, "address-change", "Address change", topic);
+    } else if (placeOrder.test(words) || reorder.test(words) || productOrder.test(words)) {
       add(groups, "place-order", "Order placement", topic,
         /\bone time\b/.test(words) ? "One-time order" : undefined);
     } else {
