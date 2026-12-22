@@ -1,0 +1,38 @@
+name: Backfill spreadsheet scores
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview first; apply submits missing scores
+        type: choice
+        options:
+          - preview
+          - apply
+        default: preview
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spreadsheet-score-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Backfill missing scores
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SCORE_BACKFILL_FILE_ID: ${{ secrets.SCORE_BACKFILL_FILE_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SCORE_BACKFILL_MODE: ${{ inputs.mode }}
+        run: node scripts/backfill-score-export.mjs
