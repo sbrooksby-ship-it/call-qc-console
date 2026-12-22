@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle, MessageCircle, X } from "lucide-react";
+import AssistantAnswer from "./AssistantAnswer";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -112,7 +113,7 @@ export default function ChatWidget() {
                     ? "rounded-br-sm bg-forest text-white"
                     : "rounded-bl-sm border border-slate-200 bg-white text-slate-800 shadow-sm"
                 }`}>
-                  {message.content || (sending && index === messages.length - 1
+                  {message.content ? (message.role === "assistant" ? <AssistantAnswer text={message.content} /> : message.content) : (sending && index === messages.length - 1
                     ? <span className="inline-flex items-center gap-2 text-slate-500"><LoaderCircle size={14} className="animate-spin" /> Thinking...</span>
                     : "")}
                 </div>

@@ -7,6 +7,7 @@ import MorphOrb from "@/components/MorphOrb";
 import TranscriptBackfill from "@/components/TranscriptBackfill";
 import AIInsights from "@/components/AIInsights";
 import AIMInsights from "@/components/AIMInsights";
+import { CRITERION_DESCRIPTIONS } from "@/lib/criterion-descriptions";
 import CallTranscript from "@/components/CallTranscript";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
@@ -69,45 +70,6 @@ async function submitChatMessage(message: string, signal: AbortSignal, startDate
 
 const DEFAULT_AGENT_FILTER = "All agents";
 const DEFAULT_PASS_THRESHOLD = 80;
-const CRITERION_DESCRIPTIONS: Record<string, string> = {
-  "ARC 1": "Did the team member create genuine ARC with the customer early in the call?",
-  "ARC 2": "Did the team member recognize the customer's emotional state and adjust responses appropriately?",
-  "ARC 3": "Maintained or raised the customer's tone throughout the call",
-  "ARC 4": "Did the team member strengthen trust in Balance of Nature and its products through authentic personal experience, Success Story, or relevant examples?",
-  "BG 1": "What tone did the team member communicate during the first 30 seconds of the interaction?",
-  "BG 2": "Delivered the BON greeting and introduced themselves appropriately.",
-  "OE 1": "Did the team member actively advocate for the customer's best interests by exploring appropriate solutions and alternatives with a level of effort and persistence suited to the customer's situation?",
-  "OE 2": "Did the team member take responsibility for helping the customer rather than deflecting responsibility to others?",
-  "OE 3": "Did the customer hear evidence that effort was being invested and feel that their issue mattered?",
-  "PE 1": "Used information specific to the customer. Referenced customer history, goals, and concerns",
-  "PE 2": "Used purposeful discovery questions to understand the customer's situation, uncover needs, and guide the conversation effectively.",
-  "PE 3": "Identified the customer's success with the product (N/A for new customers)",
-  "PE 4": "Did the team member effectively respond to all opportunities presented in the call to educate and find solutions to their concerns, needs, and goals?",
-  "PE 5": "Did the team member identify and educate the customer on the next appropriate step in their wellness journey and current level of engagement with BON (e.g. WHS, other BON products, Plus Membership, etc.)?",
-  "QC 1": "How natural, conversational, smooth, and courteous was the team member's communication?",
-  "QC 2": "How well did the team member properly acknowledge the customer throughout the call?",
-  "QC 3": "Communicated clearly, concisely, and fluently in a manner that was easy for the customer to understand",
-  "QC 4": "Actively listened without interrupting",
-  "QC 5": "Used positive and empowering language",
-  "QC 6": "Demonstrated confidence and competence",
-  "QC 7": "Assumed the sale and/or success with the product",
-  "QC 8": "Maintained an appropriate tone throughout the interaction",
-  "CL 1": "Summarized actions taken and confirmed issue resolution",
-  "CL 2": "Communicated next steps clearly. The customer knows exactly what happens next.",
-  "CL 3": "Asked if additional assistance was needed",
-  "CL 4": "Ended the call warmly and sincerely. Thanked the customer for calling Balance of Nature.",
-  "CC 1": "Effectively guided the conversation",
-  "CC 2": "Maintained focus on the customer's primary concern",
-  "CC 3": "Managed talk time appropriately and balanced efficiency with customer care",
-  "CC 4": "Followed the established call flow",
-  "CC 5": "Achieved their VFP by the end of the call",
-  "COMP 1": "Properly verified the customer's account (N/A for new customers)",
-  "COMP 2": "Collected or verified the customer's email (N/A for new customers)",
-  "COMP 3": "Requested the customer to take the customer satisfaction survey after the end of their call",
-  "COMP 4": "Did not make any claims about Balance of Nature products treating or preventing any specific disease or condition",
-  "COMP 5": "Did the team member properly identify and handle any adverse events, or product complaints that came up in the call?",
-};
-
 function text(value: unknown): string {
   return value == null ? "" : String(value).trim();
 }

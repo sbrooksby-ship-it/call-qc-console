@@ -1,5 +1,6 @@
 "use client";
 
+import AssistantAnswer from "./AssistantAnswer";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowUp, Sparkles } from "lucide-react";
 
@@ -193,7 +194,7 @@ export default function MorphOrb({ onSubmit }: MorphOrbProps) {
             Answer
           </header>
           <div className="max-h-[min(50vh,360px)] overflow-y-auto px-4 py-3">
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{answer}</p>
+            <AssistantAnswer text={answer} />
           </div>
           <footer className="flex justify-end border-t border-slate-100 px-3 py-2">
             <button
