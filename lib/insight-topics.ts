@@ -1,5 +1,9 @@
 type TopicCount = { label: string; count: number };
-export type TopicGroup = TopicCount & { variants: TopicCount[] };
+export type TopicGroup = TopicCount & {
+  key: string;
+  variants: TopicCount[];
+  members: { label: string; detail?: string }[];
+};
 
 function normalized(label: string) {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -13,8 +17,9 @@ function finish(groups: Map<string, TopicGroup>): TopicGroup[] {
 }
 
 function add(groups: Map<string, TopicGroup>, key: string, label: string, item: TopicCount, detail?: string) {
-  const group = groups.get(key) ?? { label, count: 0, variants: [] };
+  const group = groups.get(key) ?? { key, label, count: 0, variants: [], members: [] };
   group.count += item.count;
+  group.members.push({ label: item.label, detail });
   if (detail) {
     const variant = group.variants.find((entry) => entry.label === detail);
     if (variant) variant.count += item.count;
