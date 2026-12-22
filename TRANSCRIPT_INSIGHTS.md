@@ -126,6 +126,16 @@ the admin secret, subject to the same visible-score check described above.
 Agent links open the dashboard for the selected date range; the dashboard
 shows both call types.
 
+AIM's executive leaderboard includes daily scored-call and leading-agent
+section-score sparklines, plus a top-call score gauge. Call-volume change
+compares the selected range with the immediately preceding, equally long
+range using the same call-type filter; no percentage is shown when the prior
+range has no scored calls. **Min 5 calls** is off by default and filters agents
+by their qualifying section-call count before selecting the top five. It does
+not filter the overall-call leaderboard. **Team Avg** is weighted by scored
+calls across all matching agents, not just the leaders, and is unaffected by
+the minimum-call toggle. The scoring info tooltip explains these rules.
+
 For agent coaching questions without a call ID, the AI assistant can summarize
 the agent's visible scorecards for the current UTC month, or a requested date
 range. It uses the dashboard's call eligibility and deduplication rules and
