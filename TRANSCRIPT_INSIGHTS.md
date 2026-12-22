@@ -115,6 +115,17 @@ ID belong to a visible score using the anonymous Supabase role, then reads the
 matching transcript using the service role. Configure Cloudflare rate limits
 for `/api/call-transcript`. AI Insights continues to require the admin secret.
 
+**AIM Insights** uses the dashboard's visible score records independently of
+the dashboard's active filters. It defaults to the current month in the
+viewer’s local time, offers any month, Monday–Sunday weeks clipped to that
+month, and All/Sales/Care filters. The top-call list ranks individual calls;
+section rankings average each agent's section score per qualifying call, using
+the same section maximums and more-than-five-scored-items rule as the dashboard.
+Counts below five are marked low sample. Calls open their transcripts without
+the admin secret, subject to the same visible-score check described above.
+Agent links open the dashboard for the selected date range; the dashboard
+shows both call types.
+
 The Top call topics card combines account, subscription, and membership
 cancellation labels (including "cancelation") into an
 **Account & subscription cancellation** group. Where present, its dropdown
