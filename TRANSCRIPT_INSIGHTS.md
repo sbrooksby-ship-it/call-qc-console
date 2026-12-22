@@ -37,9 +37,10 @@ fields; the dashboard labels them as not analyzed for those fields.
    `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` configured
    server-side. Store keys and the compile secret as Cloudflare secrets.
    The queue function is executable only by `service_role`.
-4. The **Sync Drive transcripts** GitHub Actions workflow tags up to 100
-   pending transcripts after a successful daily sync. It uses the configured
-   GitHub Actions secrets and resumes the backlog on later runs. See
+4. The **Sync Drive transcripts** GitHub Actions workflow tags pending
+   transcripts after a successful daily sync, automatically continuing in
+   batches of up to 500 until it reaches the end of the queue. It uses the configured
+   GitHub Actions secrets. See
    `DRIVE_TRANSCRIPT_SYNC.md` for scheduling, cost and setup details. Do not
    run other tagging jobs concurrently.
 
