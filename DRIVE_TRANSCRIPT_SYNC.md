@@ -3,8 +3,8 @@
 The `Sync Drive transcripts` GitHub Actions workflow scans two folders daily
 at 08:00 UTC and can also be started manually. It imports eligible `.txt` files
 into `call_transcripts`, then indexes all eligible transcripts that are missing
-embeddings. After a successful sync, a separate job tags up to 100 eligible
-transcripts missing insights. GitHub schedules can be delayed.
+embeddings. After a successful sync, a separate job attempts to tag up to 100
+eligible transcripts missing insights. GitHub schedules can be delayed.
 
 Only files directly in the configured folders are scanned. Names must follow
 `YYYY-MM-DDTHH_MM_SS[.sss]Z_CALLID.txt`, where CALLID is numeric. The UTC date
@@ -45,7 +45,7 @@ downloaded again. Changes and new files are checked on subsequent runs.
    administrators should be able to change workflows or access these secrets.
    The workflow sends approved, scrubbed transcript text to Gemini; indexing
    may incur charges. Tagging also sends scrubbed transcripts to Gemini and
-   incurs additional usage, up to 100 analyses per run, with possible retries.
+   incurs additional usage, up to 100 transcripts per run, with possible retries.
 4. Commit the workflow to the default branch and enable Actions if needed.
    Start **Actions → Sync Drive transcripts → Run workflow** on `web-version`
    for an initial run. The job has a 350-minute limit and can be rerun safely:
@@ -53,6 +53,10 @@ downloaded again. Changes and new files are checked on subsequent runs.
    timed-out run must be retried; automatic runs occur once daily. The tagging
    job has a separate 120-minute limit. It includes old transcripts in ID order,
    not only newly imported calls, and can take many days to clear the backlog.
+   A transcript whose analysis remains invalid after retries is reported and
+   left pending; the job continues to the next transcript and exits as failed
+   after the batch. Pending transcripts are tried again on later runs. If 100
+   pending transcripts repeatedly fail, later transcripts remain blocked.
    Run the workflow manually to process another batch. Do not run the dashboard
    tagging button or another tagging script concurrently with the workflow.
 
