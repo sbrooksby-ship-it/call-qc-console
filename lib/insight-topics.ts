@@ -27,8 +27,10 @@ const cancel = /\b(?:cancel|cancels|canceled|cancelled|canceling|cancelling|canc
 const account = /\b(?:accounts?|subscriptions?|memberships?)\b/;
 const reactivation = /\b(?:restart|restarting|reactivate|reactivating|reactivation|reinstate|reinstating|reinstatement)\b/;
 const orderPlacement = /\b(?:order placement|plac(?:e|ing) (?:an? |the |a new )?order)\b/;
-const delayOrder = /\b(?:delay|postpone) (?:my |the |an? |upcoming |next )*(?:orders?|shipments?|deliver(?:y|ies))\b/;
+const delayOrder = /\b(?:delay|postpone) (?:my |the |an? |upcoming |next |subscription )*(?:orders?|shipments?|deliver(?:y|ies))\b/;
 const holdOrder = /\b(?:place|put) (?:my |the |an? |upcoming |next )*orders? on hold\b|\bhold (?:my |the |an? |upcoming |next )*orders?\b/;
+const placeOrder = /\b(?:place|placing) (?:an? |the |my )?(?:one time )?(?:product )?order\b/;
+const missingOrder = /\bmissing (?:order|delivery|shipment)\b/;
 
 function cancellationDetail(words: string): string | undefined {
   if (/\brefund\b/.test(words)) return "Refund request";
@@ -50,12 +52,18 @@ export function groupInsightTopics(topics: TopicCount[]): TopicGroup[] {
     } else if (reactivation.test(words) && account.test(words)) {
       add(groups, "account-reactivation", "Account & subscription reactivation", topic,
         orderPlacement.test(words) ? "Order placement" : undefined);
-    } else if ((/\b(?:pause|hold)\b/.test(words) && account.test(words)) || delayOrder.test(words) || holdOrder.test(words)) {
+    } else if ((/\b(?:pause|hold|suspend|suspension)\b/.test(words) && account.test(words)) || delayOrder.test(words) || holdOrder.test(words)) {
       add(groups, "account-pause", "Account & subscription pause or hold", topic);
     } else if (/\b(?:update|change)\b/.test(words) && /\b(?:payment|credit|debit)\b/.test(words)
       && /\b(?:card|method|information|details)\b/.test(words)) {
       add(groups, "payment-update", "Payment method update", topic,
         /\b(?:order|purchase)\b/.test(words) ? "Order also requested" : undefined);
+    } else if (missingOrder.test(words)) {
+      add(groups, "missing-order", "Missing order or delivery", topic,
+        /\breplace(?:ment)?\b/.test(words) ? "Replacement requested" : undefined);
+    } else if (placeOrder.test(words)) {
+      add(groups, "place-order", "Order placement", topic,
+        /\bone time\b/.test(words) ? "One-time order" : undefined);
     } else {
       add(groups, `other:${words}`, topic.label, topic);
     }
@@ -79,9 +87,10 @@ const reasonRules: ReasonRule[] = [
       && !/\b(?:not|never|no longer) (?:too )?(?:expensive|costly)\b/.test(words),
   },
   {
-    label: "Health concerns",
-    matches: (words) => /\b(?:health (?:issues|concerns|problems)|side effects?|medical (?:advice|reasons)|stomach problems|indigestion|digestive system|bloated|bloating)\b/.test(words)
-      && !/\b(?:no|without) (?:\w+ ){0,2}(?:health (?:issues|concerns|problems)|side effects?)\b/.test(words),
+    label: "Health or medical reasons",
+    matches: (words) => (/\b(?:health (?:issues|concerns|problems)|side effects?|medical (?:advice|reasons)|stomach problems|indigestion|digestive system|bloated|bloating)\b/.test(words)
+      && !/\b(?:no|without) (?:\w+ ){0,2}(?:health (?:issues|concerns|problems)|side effects?)\b/.test(words))
+      || /\b(?:doctor|physician|medical professional) (?:has )?advised (?:them |her |him )?against (?:taking|using) (?:the |this )?(?:product|supplements?)\b/.test(words),
   },
   {
     label: "Taste or flavor",
