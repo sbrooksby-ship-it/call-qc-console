@@ -28,7 +28,7 @@ test("analyzes missing transcripts in a bounded batch and skips existing analyse
         const body = JSON.parse(init.body);
         assert.equal(body.p_transcript_id, 2);
         assert.equal(body.p_source_hash.length, 32);
-        assert.equal(body.p_prompt_version, "4");
+        assert.equal(body.p_prompt_version, "5");
         assert.equal(body.p_extra.satisfaction, "unknown");
         assert.equal(body.p_summary.length, 3);
         writes++;

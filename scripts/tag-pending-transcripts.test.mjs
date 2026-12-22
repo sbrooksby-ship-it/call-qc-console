@@ -60,7 +60,7 @@ test("queries untagged transcripts in ID order using a cursor", async (t) => {
 });
 
 test("continues after exhausted validation retries and preserves failed transcripts for another run", async (t) => {
-  const count = installGeminiMock(t, (text) => text === "bad" ? { ...insight, dissatisfaction_reason: "" } : insight);
+  const count = installGeminiMock(t, (text) => text === "bad" ? { ...insight, dissatisfaction_reason: 42 } : insight);
   const database = databaseFor([{ id: 113, transcript_text: "bad" }, { id: 114, transcript_text: "good" }]);
   assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 1, complete: false });
   assert.equal(count(), 4);
@@ -68,6 +68,38 @@ test("continues after exhausted validation retries and preserves failed transcri
   assert.equal(database.saved[0].p_transcript_id, 114);
   assert.equal(database.saved[0].p_source_hash, createHash("md5").update("good").digest("hex"));
   assert.deepEqual((await database.nextPendingTag(null)).map((row) => row.id), [113]);
+});
+
+test("saves a blank dissatisfaction reason as null and logs no model text", async (t) => {
+  const count = installGeminiMock(t, () => ({ ...insight, dissatisfaction_reason: "  " }));
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  t.after(() => { console.warn = originalWarn; });
+  const database = databaseFor([{ id: 152, transcript_text: "private transcript" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
+  assert.equal(count(), 1);
+  assert.equal(database.saved[0].p_extra.dissatisfaction_reason, null);
+  assert.deepEqual(warnings, ["Analysis validation: blank dissatisfaction reason treated as not provided."]);
+});
+
+test("asks for an overlong dissatisfaction reason to be shortened before saving", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  const warnings = [];
+  const instructions = [];
+  t.after(() => { globalThis.fetch = originalFetch; console.warn = originalWarn; });
+  console.warn = (message) => warnings.push(message);
+  globalThis.fetch = async (_, init) => {
+    instructions.push(JSON.parse(init.body).systemInstruction.parts[0].text);
+    const result = { ...insight, dissatisfaction_reason: instructions.length === 1 ? "sensitive".repeat(30) : "Billing issue" };
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] });
+  };
+  const database = databaseFor([{ id: 335, transcript_text: "private transcript" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
+  assert.equal(database.saved[0].p_extra.dissatisfaction_reason, "Billing issue");
+  assert.match(instructions[1], /Shorten dissatisfaction_reason to 200 characters or fewer/);
+  assert.deepEqual(warnings, ["Analysis validation failed: Invalid dissatisfaction reason: exceeds 200 characters."]);
 });
 
 test("retries malformed output and saves only a validated result", async (t) => {

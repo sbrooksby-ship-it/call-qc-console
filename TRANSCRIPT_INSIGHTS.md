@@ -68,6 +68,10 @@ fields; the dashboard labels them as not analyzed for those fields.
    rather than silently accepting invalid model output. Changes to transcript
    text remove its stale analysis, and deletions cascade. The CLI itself does
    not schedule a job.
+
+   Blank dissatisfaction reasons are treated as not provided. Overlong reasons
+   are retried with instructions to shorten them, without truncating them.
+   Validation logs describe the error category, not the model's field values.
 5. Review suggested tags and privacy before classifying them as reviewed. Rows
    record model, prompt version, and source hash. Existing reviewed results
    are not overwritten by rerunning the job.
