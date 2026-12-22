@@ -12,18 +12,62 @@ const insight = {
   competitors: [], follow_up_requested: "unknown", escalation_requested: "no",
 };
 
-function installGeminiMock(t) {
+function installGeminiMock(t, responses = [insight]) {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   let calls = 0;
   globalThis.fetch = async (input, init) => {
     assert.equal(new URL(input).hostname, "generativelanguage.googleapis.com");
-    assert.equal(JSON.parse(init.body).contents[0].parts[0].text, text);
+    const body = JSON.parse(init.body);
+    assert.equal(body.contents[0].parts[0].text, text);
+    if (calls > 0 && responses[0].summary.length !== 3) {
+      assert.match(body.systemInstruction.parts[0].text, /previous response had an invalid summary/);
+    }
+    const response = responses[Math.min(calls, responses.length - 1)];
     calls += 1;
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(insight) }] } }] });
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }] });
   };
   return () => calls;
 }
+
+test("retries an invalid summary and saves only a validated response", async (t) => {
+  const count = installGeminiMock(t, [{ ...insight, summary: ["one", "two"] }, insight]);
+  let saved;
+  const database = {
+    async rpc(name, payload) {
+      if (name === "next_transcript_backfill") {
+        return saved ? [] : [{ transcript_id: 23, transcript_text: text, source_hash: hash }];
+      }
+      saved = payload;
+    },
+  };
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, complete: true });
+  assert.equal(count(), 2);
+  assert.deepEqual(saved.p_summary, ["one", "two", "three"]);
+});
+
+test("fails after three invalid summaries without saving", async (t) => {
+  const count = installGeminiMock(t, [{ ...insight, summary: ["one", "two"] }]);
+  let saved = false;
+  const database = {
+    async rpc(name) {
+      if (name === "next_transcript_backfill") return [{ transcript_id: 23, transcript_text: text, source_hash: hash }];
+      saved = true;
+    },
+  };
+  await assert.rejects(tagPending(database, "fake-key"), /Tagging transcript 23 failed: Summary must have three bullets/);
+  assert.equal(count(), 3);
+  assert.equal(saved, false);
+});
+
+test("does not retry unrelated invalid output", async (t) => {
+  const count = installGeminiMock(t, [{ ...insight, sentiment: "invalid" }]);
+  const database = {
+    async rpc() { return [{ transcript_id: 23, transcript_text: text, source_hash: hash }]; },
+  };
+  await assert.rejects(tagPending(database, "fake-key"), /Invalid sentiment/);
+  assert.equal(count(), 1);
+});
 
 test("tags missing transcripts, saves verified source hash and reports completion", async (t) => {
   const count = installGeminiMock(t);

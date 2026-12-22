@@ -62,9 +62,12 @@ fields; the dashboard labels them as not analyzed for those fields.
 
    The optional CLI limit defaults to 25 and cannot exceed 1000 per run. Scrubbed
    transcript text is sent to Gemini. The script skips previously analyzed
-   transcripts and can be rerun after an error; it stops rather than silently
-   accepting invalid model output. Changes to transcript text remove its stale
-   analysis, and deletions cascade. The CLI itself does not schedule a job.
+   transcripts and can be rerun after an error. If a summary does not contain
+   three bullets, analysis retries up to twice with additional instructions;
+   retries send the transcript again and may incur extra charges. It stops
+   rather than silently accepting invalid model output. Changes to transcript
+   text remove its stale analysis, and deletions cascade. The CLI itself does
+   not schedule a job.
 5. Review suggested tags and privacy before classifying them as reviewed. Rows
    record model, prompt version, and source hash. Existing reviewed results
    are not overwritten by rerunning the job.
