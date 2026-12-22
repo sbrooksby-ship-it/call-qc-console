@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { makeDatabase } from "./sync-drive-transcripts.mjs";
 import { tagPending } from "./tag-pending-transcripts.mjs";
 
-const text = "synthetic transcript";
-const hash = createHash("md5").update(text).digest("hex");
 const insight = {
   intent: "billing", sentiment: "negative", resolution_status: "unknown",
   product: null, escalation_reason: null, summary: ["one", "two", "three"],
@@ -12,182 +11,116 @@ const insight = {
   competitors: [], follow_up_requested: "unknown", escalation_requested: "no",
 };
 
-function installGeminiMock(t, responses = [insight]) {
+function installGeminiMock(t, responseForText = () => insight) {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   let calls = 0;
   globalThis.fetch = async (input, init) => {
     assert.equal(new URL(input).hostname, "generativelanguage.googleapis.com");
     const body = JSON.parse(init.body);
-    assert.equal(body.contents[0].parts[0].text, text);
-    const response = responses[Math.min(calls, responses.length - 1)];
-    if (calls > 0 && responses.length > 1) {
-      assert.match(body.systemInstruction.parts[0].text, /previous response failed validation/);
-    }
     calls += 1;
-    return Response.json({ candidates: [{ content: { parts: [{ text: typeof response === "string" ? response : JSON.stringify(response) }] } }] });
+    const value = responseForText(body.contents[0].parts[0].text, calls);
+    if (value instanceof Response) return value;
+    return Response.json({ candidates: [{ content: { parts: [{ text: typeof value === "string" ? value : JSON.stringify(value) }] } }] });
   };
   return () => calls;
 }
 
-test("retries an invalid summary and saves only a validated response", async (t) => {
-  const count = installGeminiMock(t, [{ ...insight, summary: ["one", "two"] }, insight]);
-  let saved;
-  const database = {
+function databaseFor(items) {
+  const saved = [];
+  return {
+    saved,
+    async nextPendingTag(afterId) {
+      return items.filter((item) => (afterId === null || BigInt(item.id) > BigInt(afterId))
+        && !saved.some((payload) => payload.p_transcript_id === item.id)).slice(0, 1);
+    },
     async rpc(name, payload) {
-      if (name === "next_transcript_backfill") {
-        return saved ? [] : [{ transcript_id: 23, transcript_text: text, source_hash: hash }];
-      }
-      saved = payload;
+      assert.equal(name, "save_transcript_insight_v2");
+      saved.push(payload);
     },
   };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, complete: true });
+}
+
+test("queries untagged transcripts in ID order using a cursor", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    assert.equal(url.pathname, "/rest/v1/call_transcripts");
+    assert.equal(url.searchParams.get("select"), "id,transcript_text,call_transcript_insights!left(transcript_id)");
+    assert.equal(url.searchParams.get("call_transcript_insights"), "is.null");
+    assert.equal(url.searchParams.get("transcript_text"), "not.is.null");
+    assert.equal(url.searchParams.get("id"), "gt.113");
+    assert.equal(url.searchParams.get("order"), "id.asc");
+    assert.equal(url.searchParams.get("limit"), "1");
+    return Response.json([{ id: 114, transcript_text: "test", call_transcript_insights: [] }]);
+  };
+  const rows = await makeDatabase("https://example.test", "fake-key").nextPendingTag(113);
+  assert.equal(rows[0].id, 114);
+});
+
+test("continues after exhausted validation retries and preserves failed transcripts for another run", async (t) => {
+  const count = installGeminiMock(t, (text) => text === "bad" ? { ...insight, dissatisfaction_reason: "" } : insight);
+  const database = databaseFor([{ id: 113, transcript_text: "bad" }, { id: 114, transcript_text: "good" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 1, complete: false });
+  assert.equal(count(), 4);
+  assert.equal(database.saved.length, 1);
+  assert.equal(database.saved[0].p_transcript_id, 114);
+  assert.equal(database.saved[0].p_source_hash, createHash("md5").update("good").digest("hex"));
+  assert.deepEqual((await database.nextPendingTag(null)).map((row) => row.id), [113]);
+});
+
+test("retries malformed output and saves only a validated result", async (t) => {
+  const count = installGeminiMock(t, (_, calls) => calls === 1 ? { ...insight, sentiment: "invalid" } : insight);
+  const database = databaseFor([{ id: 44, transcript_text: "test" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
   assert.equal(count(), 2);
-  assert.deepEqual(saved.p_summary, ["one", "two", "three"]);
-});
-
-test("fails after three invalid summaries without saving", async (t) => {
-  const count = installGeminiMock(t, [{ ...insight, summary: ["one", "two"] }]);
-  let saved = false;
-  const database = {
-    async rpc(name) {
-      if (name === "next_transcript_backfill") return [{ transcript_id: 23, transcript_text: text, source_hash: hash }];
-      saved = true;
-    },
-  };
-  await assert.rejects(tagPending(database, "fake-key"), /Tagging transcript 23 failed: Summary must have three bullets/);
-  assert.equal(count(), 3);
-  assert.equal(saved, false);
-});
-
-test("retries invalid sentiment and saves only a validated response", async (t) => {
-  const count = installGeminiMock(t, [{ ...insight, sentiment: "invalid" }, insight]);
-  let saved;
-  const database = {
-    async rpc(name, payload) {
-      if (name === "next_transcript_backfill") {
-        return saved ? [] : [{ transcript_id: 44, transcript_text: text, source_hash: hash }];
-      }
-      saved = payload;
-    },
-  };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, complete: true });
-  assert.equal(count(), 2);
-  assert.equal(saved.p_sentiment, "negative");
-});
-
-test("fails after repeated invalid sentiment without saving", async (t) => {
-  const count = installGeminiMock(t, [{ ...insight, sentiment: "invalid" }]);
-  let saved = false;
-  const database = {
-    async rpc(name) {
-      if (name === "next_transcript_backfill") return [{ transcript_id: 44, transcript_text: text, source_hash: hash }];
-      saved = true;
-    },
-  };
-  await assert.rejects(tagPending(database, "fake-key"), /Tagging transcript 44 failed: Invalid sentiment/);
-  assert.equal(count(), 3);
-  assert.equal(saved, false);
+  assert.equal(database.saved[0].p_sentiment, "negative");
 });
 
 test("retries invalid JSON and other invalid fields before saving", async (t) => {
-  const count = installGeminiMock(t, ["not json", { ...insight, resolution_status: "invalid" }, insight]);
-  let saved;
-  const database = {
-    async rpc(name, payload) {
-      if (name === "next_transcript_backfill") {
-        return saved ? [] : [{ transcript_id: 44, transcript_text: text, source_hash: hash }];
-      }
-      saved = payload;
-    },
-  };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, complete: true });
+  const count = installGeminiMock(t, (_, calls) => calls === 1 ? "not json"
+    : calls === 2 ? { ...insight, resolution_status: "invalid" } : insight);
+  const database = databaseFor([{ id: 44, transcript_text: "test" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
   assert.equal(count(), 3);
-  assert.equal(saved.p_resolution_status, "unknown");
+  assert.equal(database.saved[0].p_resolution_status, "unknown");
 });
 
-test("does not retry a non-transient request failure", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
-  let calls = 0;
-  globalThis.fetch = async () => { calls += 1; return new Response(null, { status: 400 }); };
-  const database = {
-    async rpc() { return [{ transcript_id: 44, transcript_text: text, source_hash: hash }]; },
-  };
-  await assert.rejects(tagPending(database, "fake-key"), /Analysis request failed \(400\)/);
-  assert.equal(calls, 1);
-});
-
-test("tags missing transcripts, saves verified source hash and reports completion", async (t) => {
-  const count = installGeminiMock(t);
-  let queueCalls = 0;
-  let saved;
-  const database = {
-    async rpc(name, payload) {
-      if (name === "next_transcript_backfill") {
-        assert.deepEqual(payload, { p_mode: "insights" });
-        return queueCalls++ ? [] : [{ transcript_id: 7, transcript_text: text, source_hash: hash }];
-      }
-      assert.equal(name, "save_transcript_insight_v2");
-      saved = payload;
-      return null;
-    },
-  };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, complete: true });
-  assert.equal(count(), 1);
-  assert.equal(saved.p_transcript_id, 7);
-  assert.equal(saved.p_source_hash, hash);
-  assert.equal(saved.p_intent, "billing");
-  assert.equal(saved.p_extra.cancellation_intent, "not_expressed");
-  assert.deepEqual(saved.p_summary, ["one", "two", "three"]);
-});
-
-test("stops at 100 and reports remaining work without analyzing the next transcript", async (t) => {
-  const count = installGeminiMock(t);
-  let saved = 0;
-  const database = {
-    async rpc(name) {
-      if (name === "next_transcript_backfill") return [{ transcript_id: saved + 1, transcript_text: text, source_hash: hash }];
-      assert.equal(name, "save_transcript_insight_v2");
-      saved += 1;
-    },
-  };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 100, complete: false });
-  assert.equal(saved, 100);
-  assert.equal(count(), 100);
+test("caps attempted transcripts including validation failures", async (t) => {
+  const count = installGeminiMock(t, (text) => text === "bad" ? { ...insight, summary: [] } : insight);
+  const items = Array.from({ length: 101 }, (_, index) => ({ id: index + 1, transcript_text: index === 0 ? "bad" : "good" }));
+  const database = databaseFor(items);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 99, failed: 1, complete: false });
+  assert.equal(count(), 102);
+  assert.equal(database.saved.length, 99);
+  assert.equal(database.saved.at(-1).p_transcript_id, 100);
 });
 
 test("reports completion when exactly 100 transcripts were pending", async (t) => {
-  const count = installGeminiMock(t);
-  let saved = 0;
-  const database = {
-    async rpc(name) {
-      if (name === "next_transcript_backfill") {
-        return saved === 100 ? [] : [{ transcript_id: saved + 1, transcript_text: text, source_hash: hash }];
-      }
-      saved += 1;
-    },
-  };
-  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 100, complete: true });
-  assert.equal(count(), 100);
-});
-
-test("rejects a stale hash before sending text to Gemini", async (t) => {
-  const count = installGeminiMock(t);
-  const database = {
-    async rpc() { return [{ transcript_id: 7, transcript_text: text, source_hash: "stale" }]; },
-  };
-  await assert.rejects(tagPending(database, "fake-key"), /inconsistent source hash/);
-  assert.equal(count(), 0);
-});
-
-test("fails explicitly if saving fails", async (t) => {
   installGeminiMock(t);
-  const database = {
-    async rpc(name) {
-      if (name === "next_transcript_backfill") return [{ transcript_id: 7, transcript_text: text, source_hash: hash }];
-      throw new Error("save failed");
-    },
-  };
+  const database = databaseFor(Array.from({ length: 100 }, (_, index) => ({ id: index + 1, transcript_text: "good" })));
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 100, failed: 0, complete: true });
+});
+
+test("skips empty text and rejects unordered queue results", async (t) => {
+  const count = installGeminiMock(t);
+  const database = databaseFor([{ id: 1, transcript_text: "  " }, { id: 2, transcript_text: "good" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
+  assert.equal(count(), 1);
+  await assert.rejects(tagPending({ async nextPendingTag() { return [{ id: 1, transcript_text: " " }]; } }, "fake-key"), /not ordered/);
+});
+
+test("stops on request or save errors instead of treating them as validation failures", async (t) => {
+  const count = installGeminiMock(t, () => new Response(null, { status: 400 }));
+  const database = databaseFor([{ id: 1, transcript_text: "good" }]);
+  await assert.rejects(tagPending(database, "fake-key"), /Analysis request failed \(400\)/);
+  assert.equal(count(), 1);
+});
+
+test("surfaces save errors", async (t) => {
+  installGeminiMock(t);
+  const database = databaseFor([{ id: 1, transcript_text: "good" }]);
+  database.rpc = async () => { throw new Error("save failed"); };
   await assert.rejects(tagPending(database, "fake-key"), /save failed/);
 });

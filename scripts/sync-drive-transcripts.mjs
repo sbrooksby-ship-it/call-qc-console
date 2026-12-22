@@ -76,6 +76,20 @@ export function makeDatabase(url, key) {
     return request(new URL(path, base), { ...options, headers: { ...headers, ...options.headers } }, "Supabase");
   }
   return {
+    async nextPendingTag(afterId) {
+      const params = new URLSearchParams({
+        select: "id,transcript_text,call_transcript_insights!left(transcript_id)",
+        "call_transcript_insights": "is.null",
+        transcript_text: "not.is.null",
+        order: "id.asc",
+        limit: "1",
+      });
+      if (afterId !== null) params.set("id", `gt.${afterId}`);
+      const response = await call(`call_transcripts?${params}`);
+      const rows = await response.json();
+      if (!Array.isArray(rows) || rows.length > 1) throw new Error("Invalid transcript tagging queue response.");
+      return rows;
+    },
     async fileVersion(id) {
       const params = new URLSearchParams({ select: "drive_version", drive_file_id: `eq.${id}` });
       const response = await call(`drive_transcript_files?${params}`);
