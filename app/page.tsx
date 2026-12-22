@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
 import TranscriptBackfill from "@/components/TranscriptBackfill";
 import AIInsights from "@/components/AIInsights";
+import CallTranscript from "@/components/CallTranscript";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
@@ -481,6 +482,7 @@ export default function DashboardPage() {
   const [callSort, setCallSort] = useState<CallSort>({ column: "date", direction: "desc" });
   const [meterSort, setMeterSort] = useState<{ column: string; direction: "asc" | "desc" }>({ column: "label", direction: "asc" });
   const [compileSecret, setCompileSecret] = useState("");
+  const [selectedTranscript, setSelectedTranscript] = useState<{ call: string; agent: string } | null>(null);
   const [showInsights, setShowInsights] = useState(false);
   const [removingCallKey, setRemovingCallKey] = useState<string | null>(null);
   const [removeCallError, setRemoveCallError] = useState("");
@@ -872,6 +874,7 @@ export default function DashboardPage() {
     const byCall = isAgentView;
     const completeCallKeys = new Set(calls.map((call) => call.callKey));
     const callLabels = new Map(calls.map((call) => [call.callKey, `${call.call} (${call.callType})`]));
+    const callsByLabel = new Map(calls.map((call) => [`${call.call} (${call.callType})`, call.call]));
     const completeRows = filteredRows.filter((row) => completeCallKeys.has(row.callKey));
     const values = new Map<string, Map<string, number[]>>();
     const teamTotals = new Map<string, { total: number; count: number }>();
@@ -894,6 +897,7 @@ export default function DashboardPage() {
     });
     const data = Array.from(values, ([label, scores]) => ({
       label,
+      call: byCall ? callsByLabel.get(label) ?? null : null,
       scores: Object.fromEntries(Array.from(scores, ([category, items]) => [
         category,
         items.reduce((sum, score) => sum + score, 0) / items.length,
@@ -1794,6 +1798,7 @@ export default function DashboardPage() {
                     <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-leaf">{isAgentView ? "Agent detail" : "Call detail"}</p>
                     <h2 className="mt-1 font-display text-lg font-bold text-slate-900">Individual Calls</h2>
                     <p className="mt-1 text-xs text-slate-500">{agentFilter} · {calls.length} calls</p>
+                    <p className="mt-1 text-xs text-slate-500">Select a call ID to view its transcript.</p>
                     <p className="mt-1 text-xs text-slate-500">Use the trash button to permanently delete a call and its score records. Enter the admin secret above first.</p>
                   </div>
                   <div className="max-h-[520px] overflow-auto">
@@ -1824,7 +1829,11 @@ export default function DashboardPage() {
                                 className={`transition-colors ${focusCallRequest?.callKey === call.callKey ? "bg-lime-100 ring-2 ring-inset ring-lime-400" : "hover:bg-slate-50"}`}
                               >
                                 {!isAgentView && <td className="border-b border-slate-100 px-3 py-3 font-medium text-slate-700">{call.agent}</td>}
-                                <th scope="row" className="border-b border-slate-100 px-3 py-3 text-left font-semibold text-slate-800">{call.call}</th>
+                                <th scope="row" className="border-b border-slate-100 px-3 py-3 text-left font-semibold text-slate-800">
+                                  <button type="button" onClick={() => setSelectedTranscript({ call: call.call, agent: call.agent })}
+                                    aria-label={`View transcript for call ${call.call} for ${call.agent}`}
+                                    className="text-left text-emerald-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">{call.call}</button>
+                                </th>
                                 <td className="border-b border-slate-100 px-3 py-3 text-slate-600">{call.date ?? "—"}</td>
                                 <td className="border-b border-slate-100 px-3 py-3 text-slate-600">{call.callType}</td>
                                 <td className="border-b border-slate-100 px-3 py-3 text-right tabular-nums text-slate-700">{call.totalScore}</td>
@@ -1997,6 +2006,7 @@ export default function DashboardPage() {
                   </p>
                   <h2 className="mt-1 font-display text-lg font-bold text-slate-900">Meter bank</h2>
                   <p className="mt-1 text-xs text-slate-500">Average score by criterion · scale of 1 to 5 · calls with more than five scored items</p>
+                  {isAgentView && <p className="mt-1 text-xs text-slate-500">Select a call ID to view its transcript.</p>}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-500" aria-label="Score legend">
                   <span>Critical</span>
@@ -2087,6 +2097,12 @@ export default function DashboardPage() {
                               >
                                 {item.label}
                               </button>
+                            ) : item.call ? (
+                              <button type="button" onClick={() => { if (item.call) setSelectedTranscript({ call: item.call, agent: agentFilter }); }}
+                                aria-label={`View transcript for call ${item.call} for ${agentFilter}`}
+                                className="text-left text-emerald-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                                {item.label}
+                              </button>
                             ) : item.label}
                           </th>
                           {meterBank.categories.map((category) => {
@@ -2120,6 +2136,9 @@ export default function DashboardPage() {
         )}
       </div>
       <MorphOrb onSubmit={(message, signal) => submitChatMessage(message, signal, startDate, endDate)} />
+      {selectedTranscript && <CallTranscript key={`${selectedTranscript.agent}:${selectedTranscript.call}`}
+        callId={selectedTranscript.call} agent={selectedTranscript.agent}
+        onClose={() => setSelectedTranscript(null)} />}
     </main>
   );
 }
