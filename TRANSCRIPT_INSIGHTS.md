@@ -116,7 +116,9 @@ migrations with Supabase migration history before using the migration CLI.
 The Cloudflare Pages adapter is pinned to `@cloudflare/next-on-pages@1.13.15`
 with a committed npm lockfile. Version `1.13.16` declares a Next.js peer range
 that excludes this app's Next.js 14.2 release and prevents dependency installation.
-Keep the pin until the adapter and Next.js are upgraded together.
+Keep the pin until the adapter and Next.js are upgraded together. The Vercel
+CLI is a direct dependency so the Pages build's nested npm install does not
+remove the CLI or its native executable during a production build.
 
 Later phases need a reviewed tag taxonomy, hybrid search with filters, SQL
 aggregates that state coverage and distinguish suggestions from verified tags,
