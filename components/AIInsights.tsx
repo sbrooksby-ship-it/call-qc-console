@@ -56,7 +56,9 @@ function Breakdown({ title, data, description, denominator }: { title: string; d
                     {item.variants.map((variant) => (
                       <li key={variant.label} className="flex items-center justify-between gap-3 text-xs text-slate-600">
                         <span className="capitalize">{label(variant.label)}</span>
-                        <span className="shrink-0 font-mono">{variant.count.toLocaleString()}</span>
+                        <span className="shrink-0 font-mono">
+                          {variant.count.toLocaleString()} · {(variant.count / item.count * 100).toFixed(1)}%
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -184,7 +186,7 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               </p>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Breakdown title="Top call topics" data={groupInsightTopics(overview.topics).slice(0, 15)}
-                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand where available for additional details." />
+                  description="Top 15 suggested topic groups; subcategory percentages are of their parent group." />
                 <Breakdown title="AI sentiment" data={overview.sentiments} description="Estimated sentiment for tagged calls." />
                 <Breakdown title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
                 <Breakdown title="AI-estimated satisfaction" data={overview.satisfaction} description="Not actual CSAT. Older tags are shown as not analyzed." />
