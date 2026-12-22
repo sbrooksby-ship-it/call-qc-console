@@ -53,5 +53,9 @@ export async function POST(request: Request): Promise<Response> {
     console.error("AI Insights query failed:", error?.code ?? "empty result");
     return Response.json({ error: "Could not load AI Insights. Check the database migration." }, { status: 502, headers });
   }
+  if (!Number.isSafeInteger(data.reason_count) || data.reason_count < 0 || !Array.isArray(data.reasons)) {
+    console.error("AI Insights query returned an outdated reason aggregate.");
+    return Response.json({ error: "Could not load AI Insights. Apply the grouped reasons database migration." }, { status: 502, headers });
+  }
   return Response.json(data, { headers });
 }

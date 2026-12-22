@@ -102,9 +102,25 @@ prediction is calculated.
 
 The Top call topics card combines account, subscription, and membership
 cancellation labels (including "cancelation") into an expandable
-**Account & subscription cancellation** group. Expanding it shows the original
-labels and counts; stored tags are unchanged. Order cancellations, pauses, and
-holds remain separate. Percentages use the top 15 displayed groups.
+**Account & subscription cancellation** group when there are additional details.
+Expanding it shows detailed original labels and counts; stored tags are unchanged.
+Order cancellations and account or subscription pauses and holds remain separate
+from cancellations. Percentages use the top 15 displayed groups.
+
+Obvious duplicate topic labels and several common dissatisfaction reasons are
+combined for display. Only labels with additional detail are expandable.
+Reason grouping is rule-based and suggestions must still be reviewed. Calls
+with multiple recognized reasons count in each matching group; reason
+percentages use the number of calls with a recorded reason, so percentages can
+sum to more than 100%. Unrecognized labels remain separate and saved tags are
+not modified.
+
+Before deploying the grouped reasons UI, back up and apply
+`supabase/migrations/20261222210000_grouped_insight_reasons.sql`. It returns
+all reason counts before grouping and adds the count of calls with a recorded
+reason; date filters and service-role-only access are unchanged. Reconcile
+manually applied migrations with Supabase migration history before using the
+migration CLI.
 
 Before deploying this grouping UI, back up and apply
 `supabase/migrations/20261222190000_grouped_insight_topics.sql`. This returns all
