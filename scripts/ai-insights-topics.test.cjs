@@ -24,9 +24,9 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   const overview = {
     eligible: 20, tagged: 20, undated: 0, suggested: 20,
     topics: [
-      { label: "Cancel Subscription", count: 8 },
-      { label: "Account Cancellation", count: 5 },
-      { label: "Account Cancellation And Billing Inquiry", count: 1 },
+      { label: "Cancel Subscription", count: 100 },
+      { label: "Account Cancellation", count: 48 },
+      { label: "Account Cancellation And Billing Inquiry", count: 2 },
       { label: "Cancel Order", count: 7 },
     ],
     sentiments: [], outcomes: [], satisfaction: [], cancellation: [],
@@ -49,13 +49,13 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g);
   assert.equal(details.length, 1);
   assert.doesNotMatch(details[0], /<details[^>]*\bopen\b/);
-  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*14 · 66\.7%/);
+  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*150 · 95\.5%/);
   assert.doesNotMatch(details[0], /Cancel Subscription<\/span>/);
   assert.doesNotMatch(details[0], /Account Cancellation<\/span>/);
-  assert.match(details[0], /Billing inquiry/);
+  assert.match(details[0], /Billing inquiry[\s\S]*?2 · 1\.3%/);
   assert.doesNotMatch(details[0], /Account Cancellation And Billing Inquiry/);
   assert.doesNotMatch(details[0], /Cancel Order/);
-  assert.match(html, /Order cancellation<\/span><span[^>]*>7 · 33\.3%/);
+  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>7 · 4\.5%/);
   assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
   assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
   assert.match(html, /A call may appear in multiple groups/);

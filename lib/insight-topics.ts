@@ -42,7 +42,7 @@ export function groupInsightTopics(topics: TopicCount[]): TopicGroup[] {
     } else if (cancel.test(words) && account.test(words)) {
       add(groups, "account-cancellation", "Account & subscription cancellation", topic, cancellationDetail(words));
     } else if (cancel.test(words) && /\borders?\b/.test(words)) {
-      add(groups, "order-cancellation", "Order cancellation", topic);
+      add(groups, "order-cancellation", "Order cancellation (individual order)", topic);
     } else if (/\b(?:pause|hold)\b/.test(words) && account.test(words) && !/\borders?\b/.test(words)) {
       add(groups, "account-pause", "Account & subscription pause or hold", topic);
     } else if (/\b(?:update|change)\b/.test(words) && /\b(?:payment|credit|debit)\b/.test(words)
