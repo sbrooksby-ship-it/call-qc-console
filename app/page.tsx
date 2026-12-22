@@ -6,11 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import MorphOrb from "@/components/MorphOrb";
 import TranscriptBackfill from "@/components/TranscriptBackfill";
 import AIInsights from "@/components/AIInsights";
+import AIMInsights from "@/components/AIMInsights";
 import CallTranscript from "@/components/CallTranscript";
 import { matchesTeamAgent, TEAM_AGENTS } from "@/lib/team-agents";
 import { deduplicateCallCategories } from "@/lib/dashboard-scores";
 import { callDateKey, effectiveCallDate } from "@/lib/dashboard-dates";
 import { comparisonMonths, monthlyTrends } from "@/lib/monthly-trend";
+import { PREFIX_ORDER, SECTION_NAMES, sectionName, summarizeCalls, summarizeSections, type CallSummary, type ScoreRow } from "@/lib/dashboard-metrics";
 import {
   CartesianGrid,
   Line,
@@ -24,45 +26,11 @@ import {
 
 type RawScoreRow = Record<string, unknown>;
 
-type ScoreRow = {
-  id: string | null;
-  date: string | null;
-  agent: string;
-  call: string;
-  category: string;
-  score: number;
-  callType: "Sales" | "Care";
-  callKey: string;
-  jevProbability: number | null;
-  jevStatus: string;
-};
-
-type CallSummary = {
-  date: string | null;
-  agent: string;
-  call: string;
-  callKey: string;
-  callType: "Sales" | "Care";
-  questionCount: number;
-  totalScore: number;
-  percentage: number;
-  jevProbabilityTotal: number;
-  jevCount: number;
-  jevFlags: number;
-};
-
 type CallSortColumn = "call" | "date" | "callType" | "totalScore" | "percentage" | "status";
 
 type CallSort = {
   column: CallSortColumn;
   direction: "asc" | "desc";
-};
-
-type SectionSummary = {
-  section: string;
-  rawScore: number;
-  maxScore: number;
-  percentage: number;
 };
 
 type SectionView = "chart" | "table";
@@ -99,30 +67,6 @@ async function submitChatMessage(message: string, signal: AbortSignal, startDate
   return answer;
 }
 
-const SECTION_NAMES: Record<string, string> = {
-  BG: "Beginning",
-  ARC: "ARC",
-  OE: "Ownership & Effort",
-  PE: "Personalization & Education",
-  QC: "Quality Communication",
-  CL: "Closing",
-  CC: "Call Control",
-  COMP: "Compliance",
-};
-
-const SECTION_MAX: Record<string, number> = {
-  Beginning: 10,
-  ARC: 20,
-  "Ownership & Effort": 15,
-  "Personalization & Education": 25,
-  "Quality Communication": 40,
-  Closing: 20,
-  "Call Control": 25,
-  Compliance: 25,
-};
-
-const SECTION_ORDER = Object.values(SECTION_NAMES);
-const PREFIX_ORDER = ["BG", "ARC", "OE", "PE", "QC", "CL", "CC", "COMP"];
 const DEFAULT_AGENT_FILTER = "All agents";
 const DEFAULT_PASS_THRESHOLD = 80;
 const CRITERION_DESCRIPTIONS: Record<string, string> = {
@@ -168,12 +112,6 @@ function text(value: unknown): string {
   return value == null ? "" : String(value).trim();
 }
 
-function sectionName(category: string): string {
-  const upper = category.toUpperCase();
-  const prefix = PREFIX_ORDER.find((item) => upper.startsWith(item));
-  return prefix ? SECTION_NAMES[prefix] : "Other";
-}
-
 function normalizeRows(rows: RawScoreRow[]): ScoreRow[] {
   return rows.map((row) => {
     const agent = text(row.agent_name ?? row.Agent) || "Unknown agent";
@@ -204,37 +142,6 @@ function normalizeRows(rows: RawScoreRow[]): ScoreRow[] {
   });
 }
 
-function summarizeCalls(rows: ScoreRow[]): CallSummary[] {
-  const grouped = new Map<string, CallSummary>();
-  for (const row of rows) {
-    const current = grouped.get(row.callKey) ?? {
-      date: row.date,
-      agent: row.agent,
-      call: row.call,
-      callKey: row.callKey,
-      callType: row.callType,
-      questionCount: 0,
-      totalScore: 0,
-      percentage: 0,
-      jevProbabilityTotal: 0,
-      jevCount: 0,
-      jevFlags: 0,
-    };
-    current.questionCount += 1;
-    current.totalScore += row.score;
-    if (row.jevStatus === "flag") current.jevFlags += 1;
-    if (row.jevProbability != null) {
-      current.jevProbabilityTotal += row.jevProbability;
-      current.jevCount += 1;
-    }
-    grouped.set(row.callKey, current);
-  }
-
-  return Array.from(grouped.values())
-    .filter((call) => call.questionCount > 5)
-    .map((call) => ({ ...call, percentage: (call.totalScore / 180) * 100 }));
-}
-
 function getCallJevStats(rows: ScoreRow[]) {
   const stats = new Map<string, { flags: number; confidenceTotal: number; confidenceCount: number }>();
   for (const row of rows) {
@@ -257,36 +164,6 @@ function filterJevRows(rows: ScoreRow[], stats: ReturnType<typeof getCallJevStat
       : 0;
     return (callStats?.flags ?? 0) >= minFlags && confidence <= maxConfidence;
   });
-}
-
-function summarizeSections(rows: ScoreRow[]): SectionSummary[] {
-  const callRowCounts = new Map<string, number>();
-  for (const row of rows) {
-    callRowCounts.set(row.callKey, (callRowCounts.get(row.callKey) ?? 0) + 1);
-  }
-
-  const callSections = new Map<string, { section: string; score: number }>();
-  for (const row of rows) {
-    if ((callRowCounts.get(row.callKey) ?? 0) <= 5) continue;
-    const section = sectionName(row.category);
-    const key = `${row.callKey}||${section}`;
-    const current = callSections.get(key) ?? { section, score: 0 };
-    current.score += row.score;
-    callSections.set(key, current);
-  }
-
-  const sections = new Map<string, number[]>();
-  callSections.forEach((callSection) => {
-    const values = sections.get(callSection.section) ?? [];
-    values.push(callSection.score);
-    sections.set(callSection.section, values);
-  });
-
-  return Array.from(sections, ([section, scores]) => {
-    const rawScore = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    const maxScore = SECTION_MAX[section] ?? 10;
-    return { section, rawScore, maxScore, percentage: (rawScore / maxScore) * 100 };
-  }).sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));
 }
 
 function weekStart(dateValue: string): string {
@@ -484,6 +361,7 @@ export default function DashboardPage() {
   const [compileSecret, setCompileSecret] = useState("");
   const [selectedTranscript, setSelectedTranscript] = useState<{ call: string; agent: string } | null>(null);
   const [showInsights, setShowInsights] = useState(false);
+  const [showAIMInsights, setShowAIMInsights] = useState(false);
   const [removingCallKey, setRemovingCallKey] = useState<string | null>(null);
   const [removeCallError, setRemoveCallError] = useState("");
   const [removeCallMessage, setRemoveCallMessage] = useState("");
@@ -1061,13 +939,28 @@ export default function DashboardPage() {
   }
 
   if (showInsights) return <AIInsights secret={compileSecret} setSecret={setCompileSecret} onBack={() => setShowInsights(false)} />;
+  if (showAIMInsights) return <AIMInsights rows={rows} loading={loading} error={error} onBack={() => setShowAIMInsights(false)}
+    onAgent={(agent, period) => {
+      setStartDate(period.start);
+      setEndDate(period.end);
+      setAgentFilter(agent);
+      setMinJevFlags(0);
+      setMaxJevConfidence(100);
+      setShowAIMInsights(false);
+    }} />;
 
   return (
     <main className="min-h-screen bg-[#f4f7fa] pb-12">
-      <button type="button" onClick={() => setShowInsights(true)}
-        className="fixed bottom-4 left-4 z-[55] rounded-xl border border-emerald-700 bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-800">
-        AI Insights
-      </button>
+      <div className="fixed bottom-4 left-4 z-[55] flex flex-col gap-2">
+        <button type="button" onClick={() => setShowAIMInsights(true)}
+          className="rounded-xl border border-emerald-700 bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-800">
+          AIM Insights
+        </button>
+        <button type="button" onClick={() => setShowInsights(true)}
+          className="rounded-xl border border-emerald-700 bg-emerald-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-800">
+          AI Insights
+        </button>
+      </div>
       <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#0d211b]/95 text-white shadow-sm backdrop-blur-xl">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_80%_0%,rgba(117,181,69,0.14),transparent_42%)]" aria-hidden="true" />
         <div className="relative mx-auto flex min-h-10 max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-1.5 sm:px-8 lg:px-10">
