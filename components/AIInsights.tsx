@@ -20,7 +20,6 @@ type Overview = {
   escalations: Count[];
   reasons: Count[];
   reason_count: number;
-  competitors: Count[];
   daily: { date: string; count: number }[];
 };
 
@@ -196,7 +195,6 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
                 <Breakdown title="Reasons for dissatisfaction" data={groupInsightReasons(overview.reasons).slice(0, 15)}
                   denominator={overview.reason_count}
                   description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups." />
-                <Breakdown title="Competitor mentions" data={overview.competitors} description="Top suggested mentions; percentages are of these displayed mentions, not calls." />
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h2 className="font-display text-base font-semibold">Tagged calls over time</h2>
                   <p className="mt-1 text-xs text-slate-500">By transcript call date; excludes undated calls.</p>

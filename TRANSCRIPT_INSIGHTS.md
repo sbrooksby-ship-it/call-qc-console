@@ -107,12 +107,13 @@ cancellation labels (including "cancelation") into an
 shows counts for distinct additional topics such as refund requests, not a
 list of repetitive original labels; stored tags are unchanged.
 Order cancellations and account or subscription pauses and holds remain separate
-from account cancellations. Requested order or shipment delays and orders
-placed on hold are grouped with account and subscription pauses. Restarts,
+from account cancellations. Requested order or shipment delays, suspended orders,
+and orders placed on hold are grouped with account and subscription pauses. Restarts,
 reactivations, and reinstatements share a reactivation group; accompanying
-order placement appears as a subcategory. Separate order placement and missing
-delivery topics are grouped, with one-time orders and replacements respectively
-shown as subcategories. Percentages use the top 15 displayed groups, and
+order placement appears as a subcategory. Product orders and reorders are grouped
+with order placement; shipping address updates and address changes are grouped
+together. One-time orders and replacements are shown as subcategories of order
+placement and missing delivery respectively. Percentages use the top 15 displayed groups, and
 subcategory percentages use their parent group's count.
 
 Obvious duplicate topic labels and common dissatisfaction reasons are combined
