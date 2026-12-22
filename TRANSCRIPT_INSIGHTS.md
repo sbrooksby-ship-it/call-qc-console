@@ -99,6 +99,19 @@ without expanded fields are included in coverage but shown as not analyzed in
 those field breakdowns. No hold time, queue time, actual CSAT, or churn
 prediction is calculated.
 
+The Top call topics card combines account, subscription, and membership
+cancellation labels (including "cancelation") into an expandable
+**Account & subscription cancellation** group. Expanding it shows the original
+labels and counts; stored tags are unchanged. Order cancellations, pauses, and
+holds remain separate. Percentages use the top 15 displayed groups.
+
+Before deploying this grouping UI, back up and apply
+`supabase/migrations/20261222190000_grouped_insight_topics.sql`. This returns all
+topic counts so grouping happens before the top-15 cutoff; otherwise totals
+could omit less-common cancellation labels. It preserves the other aggregates,
+date filtering, and service-role-only access. Reconcile manually applied
+migrations with Supabase migration history before using the migration CLI.
+
 Later phases need a reviewed tag taxonomy, hybrid search with filters, SQL
 aggregates that state coverage and distinguish suggestions from verified tags,
 and scheduled, versioned wiki rollups with source citations and access controls.
