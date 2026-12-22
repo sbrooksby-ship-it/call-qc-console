@@ -3,9 +3,9 @@
 import { FormEvent, type ReactNode, useState } from "react";
 import {
   ArrowLeft, BarChart3, CalendarDays, CheckCircle2, Clock3, FileText,
-  Info, Leaf, LockKeyhole, RefreshCw, Search, Sparkles,
+  Info, Leaf, LockKeyhole, MessageSquare, RefreshCw, Search, ShieldAlert, Sparkles,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { groupInsightReasons, groupInsightTopics, type TopicGroup } from "@/lib/insight-topics";
 
 type Count = { label: string; count: number };
@@ -28,7 +28,7 @@ type Overview = {
 type Props = { secret: string; setSecret: (value: string) => void; onBack: () => void };
 type Icon = typeof FileText;
 
-const card = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
+const card = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-forest/30 sm:p-5";
 const input = "h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
 
 function label(value: string) {
@@ -47,6 +47,8 @@ function color(value: string) {
       return "bg-rose-500";
     case "mixed": case "yes":
       return "bg-amber-500";
+    case "neutral":
+      return "bg-slate-500";
     default:
       return "bg-slate-400";
   }
@@ -77,18 +79,18 @@ function SearchBox({ value, onChange, label: accessibleLabel }: {
   value: string; onChange: (value: string) => void; label: string;
 }) {
   return (
-    <label className="relative block w-full sm:w-56">
+    <label className="relative block w-full sm:w-64">
       <span className="sr-only">{accessibleLabel}</span>
       <Search className="pointer-events-none absolute left-3 top-3 text-slate-400" size={16} aria-hidden="true" />
       <input type="search" value={value} onChange={(event) => onChange(event.target.value)}
-        placeholder={accessibleLabel} className={`${input} w-full pl-9`} />
+        placeholder={accessibleLabel === "Search displayed reasons" ? "Search reasons..." : "Search topics..."} className={`${input} w-full pl-9`} />
     </label>
   );
 }
 
-function MetricCard({ title, data, description, denominator, filter, searchLabel, segmented = false, controls }: {
+function MetricCard({ title, data, description, denominator, filter, searchLabel, segmented = false, controls, reasonBadges = false }: {
   title: string; data: (Count | TopicGroup)[]; description: string; denominator?: number;
-  filter?: (item: Count | TopicGroup) => boolean; searchLabel?: string; segmented?: boolean; controls?: ReactNode;
+  filter?: (item: Count | TopicGroup) => boolean; searchLabel?: string; segmented?: boolean; controls?: ReactNode; reasonBadges?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const total = denominator ?? data.reduce((sum, item) => sum + item.count, 0);
@@ -98,7 +100,7 @@ function MetricCard({ title, data, description, denominator, filter, searchLabel
   return (
     <section className={card}>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">{description}</p>
         </div>
@@ -142,13 +144,120 @@ function MetricCard({ title, data, description, denominator, filter, searchLabel
                   </div>
                 )}
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className={`h-full rounded-full ${segmented ? color(item.label) : "bg-emerald-600"}`}
+                  <div className={`h-full rounded-full ${reasonBadges ? "bg-slate-400" : segmented ? color(item.label) : "bg-emerald-600"}`}
                     style={{ width: `${item.count / total * 100}%` }} />
                 </div>
+                {reasonBadges && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {themesForReason(item.label).map((theme) => (
+                      <span key={theme} className={`rounded-full border px-2 py-0.5 text-xs ${themeStyles[theme]}`}>{theme}</span>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         )}
+    </section>
+  );
+}
+
+function donutFill(value: string) {
+  switch (color(value)) {
+    case "bg-emerald-600": return "fill-emerald-600";
+    case "bg-rose-500": return "fill-rose-500";
+    case "bg-amber-500": return "fill-amber-500";
+    case "bg-slate-500": return "fill-slate-500";
+    default: return "fill-slate-400";
+  }
+}
+
+function SentimentCard({ data }: { data: Count[] }) {
+  const total = data.reduce((sum, item) => sum + item.count, 0);
+  return (
+    <section className={card}>
+      <h3 className="font-display text-base font-semibold text-slate-900">AI sentiment</h3>
+      <p className="mt-1 text-xs text-slate-500">Estimated sentiment for tagged calls.</p>
+      {total === 0 ? <p className="mt-5 text-sm text-slate-500">No tagged calls in this range.</p> : (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
+          <div className="relative h-44 w-44 shrink-0" aria-hidden="true">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data} dataKey="count" nameKey="label" innerRadius="67%" outerRadius="92%" stroke="none">
+                  {data.map((item) => <Cell key={item.label} className={donutFill(item.label)} />)}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-display text-2xl font-semibold text-forest tabular-nums">{total.toLocaleString()}</span>
+              <span className="text-xs text-slate-500">tagged calls</span>
+            </div>
+          </div>
+          <ul aria-label="Sentiment breakdown" className="min-w-44 flex-1 space-y-3">
+            {data.map((item) => (
+              <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 capitalize text-slate-700"><span className={`h-2 w-2 rounded-full ${color(item.label)}`} />{label(item.label)}</span>
+                <span className="shrink-0 text-xs font-medium text-slate-600 tabular-nums">{item.count.toLocaleString()} · {percent(item.count, total)}%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SegmentedCard({ title, description, data }: { title: string; description: string; data: Count[] }) {
+  const total = data.reduce((sum, item) => sum + item.count, 0);
+  return (
+    <section className={card}>
+      <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
+      <p className="mt-1 text-xs text-slate-500">{description}</p>
+      {total === 0 ? <p className="mt-5 text-sm text-slate-500">No tagged calls in this range.</p> : (
+        <>
+          <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+            {data.map((item) => <div key={item.label} className={color(item.label)}
+              style={{ width: `${item.count / total * 100}%` }}
+              title={`${label(item.label)}: ${item.count.toLocaleString()} (${percent(item.count, total)}%)`} />)}
+          </div>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {data.map((item) => (
+              <li key={item.label} className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${color(item.label)}`} />
+                <span className="capitalize text-slate-600">{label(item.label)}</span>
+                <span className="font-semibold text-slate-800 tabular-nums">{item.count.toLocaleString()} · {percent(item.count, total)}%</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function RequestCard({ title, data, icon: Icon }: { title: string; data: Count[]; icon: Icon }) {
+  const total = data.reduce((sum, item) => sum + item.count, 0);
+  const requested = data.find((item) => item.label === "yes")?.count ?? 0;
+  return (
+    <section className={card}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
+          <p className="mt-1 text-xs text-slate-500">AI-suggested requests; unknown and not analyzed are not no.</p>
+        </div>
+        <span className="rounded-lg bg-paper p-2 text-forest"><Icon size={17} aria-hidden="true" /></span>
+      </div>
+      {total === 0 ? <p className="mt-4 text-sm text-slate-500">No tagged calls in this range.</p> : (
+        <>
+          <p className="mt-4 font-display text-2xl font-semibold text-forest tabular-nums">
+            {requested.toLocaleString()} <span className="text-sm font-medium text-slate-500">· {percent(requested, total)}% requested</span>
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            {data.map((item) => <li key={item.label} className="tabular-nums"><span className="capitalize">{label(item.label)}</span>: {item.count.toLocaleString()} · {percent(item.count, total)}%</li>)}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
@@ -162,6 +271,19 @@ const reasonThemes = {
   Service: /\b(?:service|agent|representative|cancell?ing|cancellation|shipments?|deliver(?:y|ies)|hold|delay)\b/i,
 } as const;
 type ReasonTheme = keyof typeof reasonThemes;
+type DetailTheme = Exclude<ReasonTheme, "All">;
+const detailThemes: DetailTheme[] = ["Surplus", "Pricing", "Billing", "Product", "Service"];
+const themeStyles: Record<DetailTheme, string> = {
+  Surplus: "border-amber-200 bg-amber-50 text-amber-800",
+  Pricing: "border-slate-200 bg-slate-100 text-slate-700",
+  Billing: "border-rose-200 bg-rose-50 text-rose-800",
+  Product: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  Service: "border-orange-200 bg-orange-50 text-orange-800",
+};
+
+function themesForReason(value: string) {
+  return detailThemes.filter((theme) => reasonThemes[theme].test(value));
+}
 
 function DissatisfactionList({ reasons, denominator }: { reasons: TopicGroup[]; denominator: number }) {
   const [theme, setTheme] = useState<ReasonTheme>("All");
@@ -169,11 +291,11 @@ function DissatisfactionList({ reasons, denominator }: { reasons: TopicGroup[]; 
       <MetricCard title="Reasons for dissatisfaction" data={reasons} denominator={denominator}
         description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups."
         searchLabel="Search displayed reasons"
-        filter={(item) => !reasonThemes[theme] || reasonThemes[theme].test(item.label)}
+        filter={(item) => !reasonThemes[theme] || reasonThemes[theme].test(item.label)} reasonBadges
         controls={<div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter reasons by theme">
         {(Object.keys(reasonThemes) as ReasonTheme[]).map((item) => (
           <button key={item} type="button" aria-pressed={theme === item} onClick={() => setTheme(item)}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 ${theme === item ? "border-forest bg-forest text-white" : "border-slate-200 bg-white text-slate-600 hover:border-forest hover:text-forest"}`}>
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 ${theme === item ? "border-forest bg-forest text-white" : item === "All" ? "border-slate-200 bg-white text-slate-600" : themeStyles[item]}`}>
             {item}
           </button>
         ))}
@@ -275,8 +397,8 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
         )}
         {overview && (
           <>
-            <details className="mb-5 rounded-xl border border-amber-200 bg-amber-50 text-amber-950">
-              <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
+            <details className="mb-5 rounded-xl border border-slate-200 bg-white/70 text-slate-600">
+              <summary className="flex cursor-pointer items-center gap-2 px-4 py-2.5 text-sm font-semibold text-forest">
                 <Info size={16} aria-hidden="true" /> Data coverage & methodology
               </summary>
               <div className="space-y-2 px-4 pb-4 text-xs leading-relaxed">
@@ -300,7 +422,7 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
                 <MetricCard title="Top call topics" data={topics} searchLabel="Search displayed topics"
                   description="Top 15 suggested topic groups; percentages are of displayed groups. Subcategory percentages are of their parent group." />
                 <div className="grid gap-4">
-                  <MetricCard title="AI sentiment" data={overview.sentiments} segmented description="Estimated sentiment for tagged calls." />
+                  <SentimentCard data={overview.sentiments} />
                   <MetricCard title="AI-estimated satisfaction" data={overview.satisfaction} segmented description="Not actual CSAT. Older tags are shown as not analyzed." />
                 </div>
               </div>
@@ -309,10 +431,12 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">Outcomes & intent</p>
               <h2 className="mb-4 mt-1 font-display text-xl font-semibold text-forest">Resolution & risk</h2>
               <div className="grid items-start gap-4 lg:grid-cols-2">
-                <MetricCard title="Issue status" data={overview.outcomes} segmented description="Suggested resolution status; unknown is not resolved." />
-                <MetricCard title="Expressed cancellation intent" data={overview.cancellation} segmented description="Explicit statements only; this is not a churn prediction." />
-                <MetricCard title="Follow-up requested" data={overview.followups} segmented description="AI-suggested requests; not analyzed and unknown are not no." />
-                <MetricCard title="Escalation requested" data={overview.escalations} segmented description="AI-suggested requests; not analyzed and unknown are not no." />
+                <SegmentedCard title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
+                <SegmentedCard title="Expressed cancellation intent" data={overview.cancellation} description="Explicit statements only; this is not a churn prediction." />
+                <div className="grid gap-3 sm:grid-cols-2 lg:col-span-2">
+                  <RequestCard title="Follow-up requested" data={overview.followups} icon={MessageSquare} />
+                  <RequestCard title="Escalation requested" data={overview.escalations} icon={ShieldAlert} />
+                </div>
                 <div className="lg:col-span-2"><DissatisfactionList reasons={reasons} denominator={overview.reason_count} /></div>
               </div>
             </section>

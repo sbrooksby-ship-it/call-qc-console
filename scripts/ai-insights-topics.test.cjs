@@ -95,3 +95,35 @@ test("filters topics and reasons without changing their percentage denominators"
   assert.doesNotMatch(html, /Too much product<\/span>/);
   assert.match(html, /AI-estimated resolution[\s\S]*70\.0%[\s\S]*7 of 10 tagged calls marked resolved/);
 });
+
+test("shows sentiment, status and request counts including unknown and not-analyzed calls", () => {
+  const overview = {
+    eligible: 20, tagged: 20, undated: 0, suggested: 0, topics: [],
+    sentiments: [{ label: "positive", count: 8 }, { label: "neutral", count: 10 }, { label: "unknown", count: 2 }],
+    outcomes: [{ label: "resolved", count: 15 }, { label: "unresolved", count: 3 }, { label: "unknown", count: 2 }],
+    satisfaction: [], cancellation: [{ label: "expressed", count: 7 }, { label: "not_analyzed", count: 13 }],
+    followups: [{ label: "yes", count: 2 }, { label: "no", count: 15 }, { label: "unknown", count: 3 }],
+    escalations: [{ label: "no", count: 10 }, { label: "not_analyzed", count: 10 }],
+    reasons: [{ label: "Surplus of product", count: 3 }], reason_count: 3, daily: [],
+  };
+  let stateIndex = 0;
+  const { default: AIInsights } = compile("components/AIInsights.tsx", {
+    react: { ...React, useState: (initial) => [stateIndex++ === 2 ? overview : initial, () => {}] },
+    "@/lib/insight-topics": compile("lib/insight-topics.ts"),
+  });
+  const html = renderToStaticMarkup(React.createElement(AIInsights, { secret: "", setSecret: () => {}, onBack: () => {} }));
+  const section = (heading) => html.slice(html.indexOf(`>${heading}</h3>`), html.indexOf("</section>", html.indexOf(`>${heading}</h3>`)));
+  assert.match(section("AI sentiment"), /aria-label="Sentiment breakdown"[\s\S]*positive[\s\S]*8 · 40\.0%/);
+  assert.match(section("AI sentiment"), /unknown[\s\S]*2 · 10\.0%/);
+  const status = section("Issue status");
+  assert.match(status, /resolved[\s\S]*15 · 75\.0%/);
+  assert.match(status, /unknown[\s\S]*2 · 10\.0%/);
+  assert.equal((status.match(/h-3 overflow-hidden/g) ?? []).length, 1);
+  assert.doesNotMatch(status, /h-1\.5/);
+  assert.match(section("Expressed cancellation intent"), /Not analyzed for this field[\s\S]*13 · 65\.0%/);
+  assert.match(section("Follow-up requested"), /2 <span[^>]*>· 10\.0% requested/);
+  assert.match(section("Follow-up requested"), /unknown<\/span>: 3 · 15\.0%/);
+  assert.match(section("Escalation requested"), /0 <span[^>]*>· 0\.0% requested/);
+  assert.match(section("Escalation requested"), /Not analyzed for this field<\/span>: 10 · 50\.0%/);
+  assert.match(section("Reasons for dissatisfaction"), /Too much product[\s\S]*Surplus/);
+});
