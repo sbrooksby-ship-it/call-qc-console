@@ -20,16 +20,23 @@ function compile(relativePath, overrides = {}) {
   return loaded.exports;
 }
 
-test("renders a collapsed cancellation breakdown with original labels and correct totals", () => {
+test("renders merged reasons without dropdowns and meaningful topic details with accurate percentages", () => {
   const overview = {
     eligible: 20, tagged: 20, undated: 0, suggested: 20,
     topics: [
       { label: "Cancel Subscription", count: 8 },
       { label: "Account Cancellation", count: 5 },
+      { label: "Account Cancellation And Billing Inquiry", count: 1 },
       { label: "Cancel Order", count: 7 },
     ],
     sentiments: [], outcomes: [], satisfaction: [], cancellation: [],
-    followups: [], escalations: [], reasons: [], competitors: [], daily: [],
+    followups: [], escalations: [],
+    reasons: [
+      { label: "Accumulated Surplus Of Product", count: 2 },
+      { label: "Accumulated Product Surplus And High Cost", count: 1 },
+      { label: "Cannot Afford The Product Anymore", count: 1 },
+    ],
+    reason_count: 4, competitors: [], daily: [],
   };
   let stateIndex = 0;
   const { default: AIInsights } = compile("components/AIInsights.tsx", {
@@ -42,9 +49,14 @@ test("renders a collapsed cancellation breakdown with original labels and correc
   const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g);
   assert.equal(details.length, 1);
   assert.doesNotMatch(details[0], /<details[^>]*\bopen\b/);
-  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*13 · 65\.0%/);
-  assert.match(details[0], /Cancel Subscription<\/span><span[^>]*>8<\/span>/);
-  assert.match(details[0], /Account Cancellation<\/span><span[^>]*>5<\/span>/);
+  assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*14 · 66\.7%/);
+  assert.doesNotMatch(details[0], /Cancel Subscription<\/span>/);
+  assert.doesNotMatch(details[0], /Account Cancellation<\/span>/);
+  assert.match(details[0], /Billing inquiry/);
+  assert.doesNotMatch(details[0], /Account Cancellation And Billing Inquiry/);
   assert.doesNotMatch(details[0], /Cancel Order/);
-  assert.match(html, /Cancel Order<\/span><span[^>]*>7 · 35\.0%/);
+  assert.match(html, /Order cancellation<\/span><span[^>]*>7 · 33\.3%/);
+  assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
+  assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
+  assert.match(html, /A call may appear in multiple groups/);
 });

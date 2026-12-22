@@ -26,13 +26,14 @@ test("requires server-verified secret and returns aggregate results without cach
   Object.assign(process.env, {
     COMPILE_WIKI_SECRET: "admin-test", NEXT_PUBLIC_SUPABASE_URL: "https://database.test", SUPABASE_SERVICE_ROLE_KEY: "test",
   });
+
   let queries = 0;
   global.fetch = async (input, init) => {
     const url = new URL(String(input));
     assert.equal(url.pathname, "/rest/v1/rpc/ai_insights_overview");
     assert.deepEqual(JSON.parse(init.body), { p_start_date: "2026-01-01", p_end_date: "2026-12-31" });
     queries += 1;
-    return Response.json({ eligible: 10, tagged: 5, topics: [] });
+    return Response.json({ eligible: 10, tagged: 5, topics: [], reasons: [], reason_count: 0 });
   };
   const request = (body) => new Request("https://dashboard.test/api/ai-insights", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -52,5 +53,27 @@ test("requires server-verified secret and returns aggregate results without cach
   } finally {
     global.fetch = originalFetch;
     process.env = originalEnv;
+  }
+});
+
+test("reports a missing grouped-reasons migration instead of showing incomplete counts", async () => {
+  const originalFetch = global.fetch;
+  const originalEnv = { ...process.env };
+  const originalError = console.error;
+  Object.assign(process.env, {
+    COMPILE_WIKI_SECRET: "admin-test", NEXT_PUBLIC_SUPABASE_URL: "https://database.test", SUPABASE_SERVICE_ROLE_KEY: "test",
+  });
+  global.fetch = async () => Response.json({ eligible: 10, tagged: 5, reasons: [] });
+  console.error = () => {};
+  try {
+    const response = await route.exports.POST(new Request("https://dashboard.test/api/ai-insights", {
+      method: "POST", body: JSON.stringify({ secret: "admin-test" }),
+    }));
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /grouped reasons database migration/);
+  } finally {
+    global.fetch = originalFetch;
+    process.env = originalEnv;
+    console.error = originalError;
   }
 });

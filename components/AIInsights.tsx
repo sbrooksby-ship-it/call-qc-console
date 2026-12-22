@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { ArrowLeft, Leaf, LockKeyhole, RefreshCw, Sparkles } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { groupInsightTopics, type TopicGroup } from "@/lib/insight-topics";
+import { groupInsightReasons, groupInsightTopics, type TopicGroup } from "@/lib/insight-topics";
 
 type Count = { label: string; count: number };
 type Overview = {
@@ -19,6 +19,7 @@ type Overview = {
   followups: Count[];
   escalations: Count[];
   reasons: Count[];
+  reason_count: number;
   competitors: Count[];
   daily: { date: string; count: number }[];
 };
@@ -33,8 +34,8 @@ function label(value: string) {
   return value === "not_analyzed" ? "Not analyzed for this field" : value.replace(/_/g, " ");
 }
 
-function Breakdown({ title, data, description }: { title: string; data: (Count | TopicGroup)[]; description: string }) {
-  const total = data.reduce((sum, item) => sum + item.count, 0);
+function Breakdown({ title, data, description, denominator }: { title: string; data: (Count | TopicGroup)[]; description: string; denominator?: number }) {
+  const total = denominator ?? data.reduce((sum, item) => sum + item.count, 0);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="font-display text-base font-semibold text-slate-900">{title}</h2>
@@ -43,7 +44,7 @@ function Breakdown({ title, data, description }: { title: string; data: (Count |
         <ul className="mt-5 space-y-3">
           {data.map((item) => (
             <li key={item.label}>
-              {"variants" in item && (item.variants.length > 1 || item.variants[0]?.label !== item.label) ? (
+              {"variants" in item && item.variants.length > 0 ? (
                 <details className="group">
                   <summary className="cursor-pointer rounded text-sm text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
                     <span className="ml-1 inline-flex w-[calc(100%-1.5rem)] items-center justify-between gap-3 align-top">
@@ -51,7 +52,7 @@ function Breakdown({ title, data, description }: { title: string; data: (Count |
                       <span className="shrink-0 font-mono text-xs text-slate-600">{item.count.toLocaleString()} · {(item.count / total * 100).toFixed(1)}%</span>
                     </span>
                   </summary>
-                  <ul aria-label={`${item.label} variations`} className="mt-3 space-y-2 border-l-2 border-emerald-100 pl-4">
+                  <ul aria-label={`${item.label} additional details`} className="mt-3 space-y-2 border-l-2 border-emerald-100 pl-4">
                     {item.variants.map((variant) => (
                       <li key={variant.label} className="flex items-center justify-between gap-3 text-xs text-slate-600">
                         <span className="capitalize">{label(variant.label)}</span>
@@ -183,14 +184,16 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               </p>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Breakdown title="Top call topics" data={groupInsightTopics(overview.topics).slice(0, 15)}
-                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand cancellation to see original labels and counts." />
+                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand where available for additional details." />
                 <Breakdown title="AI sentiment" data={overview.sentiments} description="Estimated sentiment for tagged calls." />
                 <Breakdown title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
                 <Breakdown title="AI-estimated satisfaction" data={overview.satisfaction} description="Not actual CSAT. Older tags are shown as not analyzed." />
                 <Breakdown title="Expressed cancellation intent" data={overview.cancellation} description="Explicit statements only; this is not a churn prediction." />
                 <Breakdown title="Follow-up requested" data={overview.followups} description="AI-suggested requests; not analyzed and unknown are not no." />
                 <Breakdown title="Escalation requested" data={overview.escalations} description="AI-suggested requests; not analyzed and unknown are not no." />
-                <Breakdown title="Reasons for dissatisfaction" data={overview.reasons} description="Top suggested reasons; percentages are of these displayed reasons." />
+                <Breakdown title="Reasons for dissatisfaction" data={groupInsightReasons(overview.reasons).slice(0, 15)}
+                  denominator={overview.reason_count}
+                  description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups." />
                 <Breakdown title="Competitor mentions" data={overview.competitors} description="Top suggested mentions; percentages are of these displayed mentions, not calls." />
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h2 className="font-display text-base font-semibold">Tagged calls over time</h2>
