@@ -103,6 +103,18 @@ without expanded fields are included in coverage but shown as not analyzed in
 those field breakdowns. No hold time, queue time, actual CSAT, or churn
 prediction is calculated.
 
+On the agent dashboard, call IDs in **Individual Calls** and the agent-level
+**Meter bank** open the corresponding transcript. Lookup uses an exact call ID
+after removing the score record's optional `(Sales)` or `(Care)` suffix; it
+does not infer or update the transcript's agent. Missing transcripts are
+reported explicitly. **Anyone who can access the dashboard can view full
+transcripts for visible scored calls, without an admin secret.** Transcripts
+may contain sensitive customer information; restrict access to the site if
+public access is not intended. The endpoint verifies that the agent and call
+ID belong to a visible score using the anonymous Supabase role, then reads the
+matching transcript using the service role. Configure Cloudflare rate limits
+for `/api/call-transcript`. AI Insights continues to require the admin secret.
+
 The Top call topics card combines account, subscription, and membership
 cancellation labels (including "cancelation") into an
 **Account & subscription cancellation** group. Where present, its dropdown

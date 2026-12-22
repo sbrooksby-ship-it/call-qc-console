@@ -25,7 +25,11 @@ export function effectiveCallDate(callDate: unknown, dateRange: unknown): string
   return parseCallDate(callDateText || dateRange);
 }
 
+export function stripCallTypeSuffix(call: string): string {
+  return call.replace(/\s*\((Care|Sales)\)\s*$/i, "");
+}
+
 export function callDateKey(date: string | null, agent: string, call: string): string {
-  const cleanCallId = call.replace(/\s*\((Care|Sales)\)\s*$/i, "").toLowerCase();
+  const cleanCallId = stripCallTypeSuffix(call).toLowerCase();
   return JSON.stringify([date, agent.toLowerCase(), cleanCallId]);
 }
