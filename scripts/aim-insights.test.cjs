@@ -19,7 +19,7 @@ function compile(relativePath, overrides = {}) {
 }
 
 const metrics = compile("lib/dashboard-metrics.ts");
-const { aimRankings, monthWeeks } = compile("lib/aim-insights.ts", { "./dashboard-metrics": metrics });
+const { aimRankings, monthWeeks, previousPeriod } = compile("lib/aim-insights.ts", { "./dashboard-metrics": metrics });
 
 function call(agent, callId, date, callType, bgScores, count = 6) {
   const categories = ["BG 1", "BG 2", "ARC 1", "ARC 2", "ARC 3", "OE 1"];
@@ -81,4 +81,56 @@ test("limits the highest section averages to five agents", () => {
       [Math.min(index, 5), Math.max(0, index - 5)])).flat();
   const rankings = aimRankings(rows, { start: "2026-03-01", end: "2026-03-31" }, "Care", "Beginning");
   assert.deepEqual(rankings.sectionAgents.map((item) => item.agent), ["Agent 6", "Agent 5", "Agent 4", "Agent 3", "Agent 2"]);
+});
+
+test("minimum calls filters all agents before the top-five cut without affecting calls or the benchmark", () => {
+  const rows = [
+    ...Array.from({ length: 5 }, (_, i) => call(`Small ${i}`, `small-${i}`, "2026-03-02", "Care", [5, 5])).flat(),
+    ...Array.from({ length: 5 }, (_, i) => call("Established", `large-${i}`, "2026-03-03", "Care", [3, 3])).flat(),
+    ...call("Other type", "sales", "2026-03-03", "Sales", [5, 5]),
+  ];
+  const range = { start: "2026-03-01", end: "2026-03-07" };
+  const all = aimRankings(rows, range, "Care", "Beginning");
+  const minimum = aimRankings(rows, range, "Care", "Beginning", 5);
+  assert.equal(all.sectionAgents.length, 5);
+  assert.deepEqual(minimum.sectionAgents.map((agent) => agent.agent), ["Established"]);
+  assert.equal(minimum.callCount, 10);
+  assert.deepEqual(minimum.topCalls, all.topCalls);
+  assert.equal(minimum.teamAverage, 80);
+  assert.equal(minimum.teamAverage, all.teamAverage);
+});
+
+test("daily chart series use qualifying calls, include zero-volume days, and track the selected section leader", () => {
+  const rows = [
+    ...call("Alice", "a", "2026-03-02", "Care", [4, 4]),
+    ...call("Alice", "b", "2026-03-02", "Care", [2, 2]),
+    ...call("Alice", "c", "2026-03-03", "Care", [5, 5]),
+    ...call("Incomplete", "d", "2026-03-03", "Care", [5, 5], 5),
+  ];
+  const result = aimRankings(rows, { start: "2026-03-01", end: "2026-03-04" }, "All", "Beginning");
+  assert.deepEqual(result.dailyCalls, [
+    { date: "2026-03-01", count: 0 }, { date: "2026-03-02", count: 2 },
+    { date: "2026-03-03", count: 1 }, { date: "2026-03-04", count: 0 },
+  ]);
+  assert.deepEqual(result.leaderDailyScores, [
+    { date: "2026-03-02", percentage: 60 }, { date: "2026-03-03", percentage: 100 },
+  ]);
+  const empty = aimRankings(rows, { start: "2026-03-01", end: "2026-03-04" }, "Sales", "Beginning");
+  assert.equal(empty.teamAverage, null);
+  assert.deepEqual(empty.leaderDailyScores, []);
+});
+
+test("team benchmark is weighted by section calls, including agents outside the top five", () => {
+  const rows = [
+    ...call("Small", "a", "2026-03-02", "Care", [5, 5]),
+    ...Array.from({ length: 4 }, (_, i) => call("Large", `b-${i}`, "2026-03-02", "Care", [1, 1])).flat(),
+  ];
+  const result = aimRankings(rows, { start: "2026-03-01", end: "2026-03-07" }, "All", "Beginning");
+  assert.equal(result.teamAverage, 36);
+});
+
+test("previous period covers an equal number of days across month and year boundaries", () => {
+  assert.deepEqual(previousPeriod({ start: "2026-03-01", end: "2026-03-07" }), { start: "2026-02-22", end: "2026-02-28" });
+  assert.deepEqual(previousPeriod({ start: "2026-01-01", end: "2026-01-31" }), { start: "2025-12-01", end: "2025-12-31" });
+  assert.deepEqual(previousPeriod({ start: "2024-03-01", end: "2024-03-01" }), { start: "2024-02-29", end: "2024-02-29" });
 });

@@ -22,7 +22,17 @@ export function monthWeeks(month: string): Period[] {
   return weeks;
 }
 
-export function aimRankings(rows: ScoreRow[], period: Period, callType: CallTypeFilter, section: string) {
+export function previousPeriod(period: Period): Period {
+  const start = new Date(`${period.start}T00:00:00Z`);
+  const end = new Date(`${period.end}T00:00:00Z`);
+  const duration = end.getTime() - start.getTime() + 86400000;
+  return {
+    start: new Date(start.getTime() - duration).toISOString().slice(0, 10),
+    end: new Date(start.getTime() - 86400000).toISOString().slice(0, 10),
+  };
+}
+
+export function aimRankings(rows: ScoreRow[], period: Period, callType: CallTypeFilter, section: string, minimumCalls = 0) {
   const filtered = rows.filter((row) => row.date && row.date >= period.start && row.date <= period.end
     && (callType === "All" || row.callType === callType));
   const calls = summarizeCalls(filtered);
@@ -40,6 +50,31 @@ export function aimRankings(rows: ScoreRow[], period: Period, callType: CallType
     const summary = summarizeSections(agentScores).find((item) => item.section === section);
     return summary ? { agent, ...summary } : null;
   }).filter((item) => item !== null)
+    .filter((item) => item.callCount >= minimumCalls)
     .sort((a, b) => b.percentage - a.percentage).slice(0, 5);
-  return { topCalls, sectionAgents, callCount: calls.length };
+  const dailyCounts = new Map<string, number>();
+  for (const call of calls) {
+    if (call.date) dailyCounts.set(call.date, (dailyCounts.get(call.date) ?? 0) + 1);
+  }
+  const dailyCalls: { date: string; count: number }[] = [];
+  const day = new Date(`${period.start}T00:00:00Z`);
+  while (day.toISOString().slice(0, 10) <= period.end) {
+    const date = day.toISOString().slice(0, 10);
+    dailyCalls.push({ date, count: dailyCounts.get(date) ?? 0 });
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  const leaderRows = agentRows.get(sectionAgents[0]?.agent) ?? [];
+  const leaderDays = new Map<string, ScoreRow[]>();
+  for (const row of leaderRows) {
+    if (!row.date) continue;
+    const group = leaderDays.get(row.date) ?? [];
+    group.push(row);
+    leaderDays.set(row.date, group);
+  }
+  const leaderDailyScores = Array.from(leaderDays, ([date, dayRows]) => {
+    const summary = summarizeSections(dayRows).find((item) => item.section === section);
+    return summary ? { date, percentage: summary.percentage } : null;
+  }).filter((item) => item !== null).sort((a, b) => a.date.localeCompare(b.date));
+  const teamAverage = summarizeSections(filtered).find((item) => item.section === section)?.percentage ?? null;
+  return { topCalls, sectionAgents, callCount: calls.length, dailyCalls, leaderDailyScores, teamAverage };
 }
