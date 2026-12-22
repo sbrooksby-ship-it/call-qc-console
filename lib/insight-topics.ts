@@ -25,6 +25,10 @@ function add(groups: Map<string, TopicGroup>, key: string, label: string, item: 
 
 const cancel = /\b(?:cancel|cancels|canceled|cancelled|canceling|cancelling|cancelation|cancellation|cancellations|cancelations)\b/;
 const account = /\b(?:accounts?|subscriptions?|memberships?)\b/;
+const reactivation = /\b(?:restart|restarting|reactivate|reactivating|reactivation|reinstate|reinstating|reinstatement)\b/;
+const orderPlacement = /\b(?:order placement|plac(?:e|ing) (?:an? |the |a new )?order)\b/;
+const delayOrder = /\b(?:delay|postpone) (?:my |the |an? |upcoming |next )*(?:orders?|shipments?|deliver(?:y|ies))\b/;
+const holdOrder = /\b(?:place|put) (?:my |the |an? |upcoming |next )*orders? on hold\b|\bhold (?:my |the |an? |upcoming |next )*orders?\b/;
 
 function cancellationDetail(words: string): string | undefined {
   if (/\brefund\b/.test(words)) return "Refund request";
@@ -43,7 +47,10 @@ export function groupInsightTopics(topics: TopicCount[]): TopicGroup[] {
       add(groups, "account-cancellation", "Account & subscription cancellation", topic, cancellationDetail(words));
     } else if (cancel.test(words) && /\borders?\b/.test(words)) {
       add(groups, "order-cancellation", "Order cancellation (individual order)", topic);
-    } else if (/\b(?:pause|hold)\b/.test(words) && account.test(words) && !/\borders?\b/.test(words)) {
+    } else if (reactivation.test(words) && account.test(words)) {
+      add(groups, "account-reactivation", "Account & subscription reactivation", topic,
+        orderPlacement.test(words) ? "Order placement" : undefined);
+    } else if ((/\b(?:pause|hold)\b/.test(words) && account.test(words)) || delayOrder.test(words) || holdOrder.test(words)) {
       add(groups, "account-pause", "Account & subscription pause or hold", topic);
     } else if (/\b(?:update|change)\b/.test(words) && /\b(?:payment|credit|debit)\b/.test(words)
       && /\b(?:card|method|information|details)\b/.test(words)) {
