@@ -184,7 +184,7 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
               </p>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Breakdown title="Top call topics" data={groupInsightTopics(overview.topics).slice(0, 15)}
-                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand to see additional details." />
+                  description="Top 15 suggested topic groups; percentages are of displayed groups. Expand where available for additional details." />
                 <Breakdown title="AI sentiment" data={overview.sentiments} description="Estimated sentiment for tagged calls." />
                 <Breakdown title="Issue status" data={overview.outcomes} description="Suggested resolution status; unknown is not resolved." />
                 <Breakdown title="AI-estimated satisfaction" data={overview.satisfaction} description="Not actual CSAT. Older tags are shown as not analyzed." />
@@ -193,7 +193,7 @@ export default function AIInsights({ secret, setSecret, onBack }: Props) {
                 <Breakdown title="Escalation requested" data={overview.escalations} description="AI-suggested requests; not analyzed and unknown are not no." />
                 <Breakdown title="Reasons for dissatisfaction" data={groupInsightReasons(overview.reasons).slice(0, 15)}
                   denominator={overview.reason_count}
-                  description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups. Expand for additional details." />
+                  description="Top suggested reason groups; percentages are of calls with a recorded reason. A call may appear in multiple groups." />
                 <Breakdown title="Competitor mentions" data={overview.competitors} description="Top suggested mentions; percentages are of these displayed mentions, not calls." />
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h2 className="font-display text-base font-semibold">Tagged calls over time</h2>

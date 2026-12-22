@@ -101,14 +101,15 @@ those field breakdowns. No hold time, queue time, actual CSAT, or churn
 prediction is calculated.
 
 The Top call topics card combines account, subscription, and membership
-cancellation labels (including "cancelation") into an expandable
-**Account & subscription cancellation** group when there are additional details.
-Expanding it shows detailed original labels and counts; stored tags are unchanged.
+cancellation labels (including "cancelation") into an
+**Account & subscription cancellation** group. Where present, its dropdown
+shows counts for distinct additional topics such as refund requests, not a
+list of repetitive original labels; stored tags are unchanged.
 Order cancellations and account or subscription pauses and holds remain separate
 from cancellations. Percentages use the top 15 displayed groups.
 
-Obvious duplicate topic labels and several common dissatisfaction reasons are
-combined for display. Only labels with additional detail are expandable.
+Obvious duplicate topic labels and common dissatisfaction reasons are combined
+for display. Reason groups do not list individual wording variations.
 Reason grouping is rule-based and suggestions must still be reviewed. Calls
 with multiple recognized reasons count in each matching group; reason
 percentages use the number of calls with a recorded reason, so percentages can

@@ -20,7 +20,7 @@ function compile(relativePath, overrides = {}) {
   return loaded.exports;
 }
 
-test("renders simple duplicates without a dropdown and compound details with accurate multi-category percentages", () => {
+test("renders merged reasons without dropdowns and meaningful topic details with accurate percentages", () => {
   const overview = {
     eligible: 20, tagged: 20, undated: 0, suggested: 20,
     topics: [
@@ -47,12 +47,13 @@ test("renders simple duplicates without a dropdown and compound details with acc
     secret: "", setSecret: () => {}, onBack: () => {},
   }));
   const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g);
-  assert.equal(details.length, 3);
+  assert.equal(details.length, 1);
   assert.doesNotMatch(details[0], /<details[^>]*\bopen\b/);
   assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*14 · 66\.7%/);
   assert.doesNotMatch(details[0], /Cancel Subscription<\/span>/);
   assert.doesNotMatch(details[0], /Account Cancellation<\/span>/);
-  assert.match(details[0], /Account Cancellation And Billing Inquiry/);
+  assert.match(details[0], /Billing inquiry/);
+  assert.doesNotMatch(details[0], /Account Cancellation And Billing Inquiry/);
   assert.doesNotMatch(details[0], /Cancel Order/);
   assert.match(html, /Order cancellation<\/span><span[^>]*>7 · 33\.3%/);
   assert.match(html, /Too much product[\s\S]*?3 · 75\.0%/);
