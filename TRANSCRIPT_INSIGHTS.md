@@ -69,7 +69,8 @@ fields; the dashboard labels them as not analyzed for those fields.
    text remove its stale analysis, and deletions cascade. The CLI itself does
    not schedule a job.
 
-   Blank dissatisfaction reasons are treated as not provided. Overlong reasons
+   Missing or blank dissatisfaction reasons are treated as not provided; this
+   does not mean the customer was satisfied. Overlong reasons
    are retried with instructions to shorten them, without truncating them.
    Validation logs describe the error category, not the model's field values.
 5. Review suggested tags and privacy before classifying them as reviewed. Rows

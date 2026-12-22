@@ -83,6 +83,20 @@ test("saves a blank dissatisfaction reason as null and logs no model text", asyn
   assert.deepEqual(warnings, ["Analysis validation: blank dissatisfaction reason treated as not provided."]);
 });
 
+test("saves an omitted dissatisfaction reason as null without retrying", async (t) => {
+  const { dissatisfaction_reason: _reason, ...missingReason } = insight;
+  const count = installGeminiMock(t, () => missingReason);
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  t.after(() => { console.warn = originalWarn; });
+  const database = databaseFor([{ id: 337, transcript_text: "private transcript" }]);
+  assert.deepEqual(await tagPending(database, "fake-key"), { processed: 1, failed: 0, complete: true });
+  assert.equal(count(), 1);
+  assert.equal(database.saved[0].p_extra.dissatisfaction_reason, null);
+  assert.deepEqual(warnings, ["Analysis validation: missing dissatisfaction reason treated as not provided."]);
+});
+
 test("asks for an overlong dissatisfaction reason to be shortened before saving", async (t) => {
   const originalFetch = globalThis.fetch;
   const originalWarn = console.warn;
