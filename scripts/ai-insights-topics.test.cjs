@@ -49,7 +49,8 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   const html = renderToStaticMarkup(React.createElement(AIInsights, {
     secret: "", setSecret: () => {}, onBack: () => {},
   }));
-  const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g);
+  const details = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g)
+    .filter((entry) => entry.includes("additional details"));
   assert.equal(details.length, 2);
   assert.doesNotMatch(details[0], /<details[^>]*\bopen\b/);
   assert.match(details[0], /<summary[^>]*>[\s\S]*Account &amp; subscription cancellation[\s\S]*150 · 87\.7%/);
@@ -66,4 +67,31 @@ test("renders merged reasons without dropdowns and meaningful topic details with
   assert.match(html, /Cost or affordability[\s\S]*?2 · 50\.0%/);
   assert.match(html, /A call may appear in multiple groups/);
   assert.doesNotMatch(html, /Competitor mentions|Example competitor/);
+});
+
+test("filters topics and reasons without changing their percentage denominators", () => {
+  const overview = {
+    eligible: 10, tagged: 10, undated: 0, suggested: 0,
+    topics: [{ label: "Cancel Subscription", count: 6 }, { label: "Cancel Order", count: 4 }],
+    sentiments: [], outcomes: [{ label: "resolved", count: 7 }, { label: "unknown", count: 3 }],
+    satisfaction: [], cancellation: [], followups: [], escalations: [],
+    reasons: [{ label: "Surplus of product", count: 3 }, { label: "Cannot afford the product", count: 2 }],
+    reason_count: 5, daily: [],
+  };
+  let stateIndex = 0;
+  const { default: AIInsights } = compile("components/AIInsights.tsx", {
+    react: { ...React, useState: (initial) => {
+      const index = stateIndex++;
+      return [index === 2 ? overview : index === 6 ? "order" : initial === "All" ? "Pricing" : initial, () => {}];
+    } },
+    "@/lib/insight-topics": compile("lib/insight-topics.ts"),
+  });
+  const html = renderToStaticMarkup(React.createElement(AIInsights, {
+    secret: "", setSecret: () => {}, onBack: () => {},
+  }));
+  assert.match(html, /Order cancellation \(individual order\)<\/span><span[^>]*>4 · 40\.0%/);
+  assert.doesNotMatch(html, /Account &amp; subscription cancellation<\/span>/);
+  assert.match(html, /Cost or affordability<\/span><span[^>]*>2 · 40\.0%/);
+  assert.doesNotMatch(html, /Too much product<\/span>/);
+  assert.match(html, /AI-estimated resolution[\s\S]*70\.0%[\s\S]*7 of 10 tagged calls marked resolved/);
 });
