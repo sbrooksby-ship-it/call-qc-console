@@ -112,6 +112,11 @@ could omit less-common cancellation labels. It preserves the other aggregates,
 date filtering, and service-role-only access. Reconcile manually applied
 migrations with Supabase migration history before using the migration CLI.
 
+The Cloudflare Pages adapter is pinned to `@cloudflare/next-on-pages@1.13.15`
+with a committed npm lockfile. Version `1.13.16` declares a Next.js peer range
+that excludes this app's Next.js 14.2 release and prevents dependency installation.
+Keep the pin until the adapter and Next.js are upgraded together.
+
 Later phases need a reviewed tag taxonomy, hybrid search with filters, SQL
 aggregates that state coverage and distinguish suggestions from verified tags,
 and scheduled, versioned wiki rollups with source citations and access controls.
